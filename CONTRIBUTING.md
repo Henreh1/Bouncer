@@ -135,7 +135,8 @@ npm start
 | ------------------------- | ---------------------------------------------------------- |
 | `npm run deploy:commands` | Registers or updates slash commands in your test server    |
 | `npm run dev`             | Starts the development bot                                 |
-| `npm run build`           | Compiles the TypeScript                                    |
+| `npm run clean`           | Removes the compiled output                                |
+| `npm run build`           | Clears the previous build and compiles the TypeScript      |
 | `npm run typecheck:watch` | Continuously checks TypeScript as you work                 |
 | `npm start`               | Runs the compiled application                              |
 | `npm run typecheck`       | Checks for TypeScript errors                               |
@@ -144,6 +145,13 @@ npm start
 | `npm run format`          | Formats the project                                        |
 | `npm run format:check`    | Checks the formatting                                      |
 | `npm run check`           | Checks formatting, lint and types, then builds the project |
+
+Running `npm run build` clears the `dist` folder before compiling the
+project. This stops old commands hanging around after they've been
+renamed or removed.
+
+Please don't put anything important in there. It won't be there for
+very long.
 
 ## Adding a slash command
 
