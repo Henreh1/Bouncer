@@ -24,6 +24,10 @@ const PRESETS: Record<StaffPreset, readonly Permission[]> = {
   community_manager: ["rules.send", "moderation.log", "moderation.ban", "settings.manage"],
 };
 
+export function isStaffPreset(value: unknown): value is StaffPreset {
+  return typeof value === "string" && Object.hasOwn(PRESETS, value);
+}
+
 const PRESET_RANK: Record<StaffPreset, number> = {
   moderator: 1,
   senior_moderator: 2,
