@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    // Would rather find these issues here than halfway through moderating the server.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noEmitOnError": true,
+
+    "types": ["node"],
+    "sourceMap": true,
+
+    // One of Discord.js's dependencies has some conflicting Node types.
+    // We can revisit this once that's sorted.
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts"]
+}

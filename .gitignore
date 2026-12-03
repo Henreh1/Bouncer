@@ -1,68 +1,25 @@
-# Prerequisites
-*.d
+# Dependencies
+node_modules/
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
+# Compiled stuff
+dist/
 
-# Precompiled Headers
-*.gch
-*.pch
+# Please don't commit your bot token, cheers.
+.env
+.env.*
+!.env.example
 
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
-[Bb]uild/
-[Bb]uild-*/
-cmake-build-*/
-
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-install_manifest.txt
-compile_commands.json
-
-# Temporary files
-*.tmp
+# Logs
+logs/
 *.log
-*.bak
-*.swp
 
-# vcpkg
-vcpkg_installed/
+# Everyone has their own editor preferences JETBRAINS RAHHHH
+.idea/
+.vscode/
 
-# debug information files
-*.dwo
+# Windows and Mac rubbish
+.DS_Store
+Thumbs.db
 
-# test output & cache
-Testing/
-.cache/
+# TypeScript build cache
+*.tsbuildinfo
