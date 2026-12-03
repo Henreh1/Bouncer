@@ -256,15 +256,18 @@ import type { Command } from "../../types/command.js";
 export default {
   data: new SlashCommandBuilder().setName("hello").setDescription("Say hello to Bouncer.").toJSON(),
 
+  permission: null,
+
   async execute(interaction) {
     await interaction.reply("Hello :D");
   },
 } satisfies Command;
 ```
 
-`data` tells Discord what to show when someone types `/`. `execute` is what
-Bouncer runs when they actually use the command. The [`Command` type](src/types/command.ts)
-keeps us all using the same format.
+`data` tells Discord what to show when someone types `/`. `permission` tells
+Bouncer who's allowed to use the command and `execute` is what runs when
+they do. The [`Command` type](src/types/command.ts) keeps us all using the
+same format.
 
 The `.js` on the import is intentional. That's what the file will be called
 once TypeScript has compiled it.
@@ -277,6 +280,63 @@ Please keep helpers outside that folder. The loader will try to load them
 as commands and complain. It'll also complain if two commands have the same
 name, even if they're in different folders.
 
+### Command permissions
+
+Every command needs a `permission`. If you're happy for everyone to use it,
+put `permission: null` like we did with `/hello`. If you're adding a command
+to send rule reminders, for example, you'd put `permission: "rules.send"`
+in its place.
+
+| Permission        | What it's for               |
+| ----------------- | --------------------------- |
+| `null`            | Commands anyone can use     |
+| `rules.send`      | Sending rule reminders      |
+| `moderation.log`  | Logging moderation actions  |
+| `moderation.ban`  | Banning members             |
+| `settings.manage` | Managing Bouncer's settings |
+
+If you leave it out or misspell a permission, the command loader will
+complain. I'd rather find out that way than discover I've made `/ban`
+available to everyone.
+
+The [command handler](src/handlers/command-handler.ts) checks the permission
+before calling `execute`. If someone hasn't got it, Bouncer replies privately
+and stops there. You don't need to repeat that check in each command.
+
+You'll still need to check whether the moderator can act on that particular
+member and whether Discord will let Bouncer carry out the action.
+
+Please keep role names, role IDs and individual users out of the command
+itself. If we change who can do something, I'd quite like to avoid going on
+a little adventure through the entire commands folder.
+
+If you need a new permission, add it in
+[access.ts](src/permissions/access.ts), decide which presets should have
+it by default and update the table above.
+
+### Staff roles and presets
+
+We've got three presets, from lowest to highest.
+
+- `moderator`
+- `senior_moderator`
+- `community_manager`
+
+Each has a set of default permissions. A role can have an individual
+permission switched on or off. Removing that override restores the
+preset's default.
+
+A Senior Bouncer might still have their regular Bouncer role. In that
+case we only look at the Senior Bouncer role, including its overrides.
+Moving the roles about in Discord won't change which preset wins.
+
+If someone has several roles tied for the highest preset, an explicit
+denial on any of those roles wins for that permission.
+
+We're still working on linking Discord roles to presets. For the time
+being, Bouncer treats everyone in Discord as having no staff roles.
+You can test both sides of a permission check [locally](#testing-permissions).
+
 ### When do I need to deploy commands?
 
 If you've just added `/hello`, stop Bouncer with `Ctrl+C`, run
@@ -284,9 +344,11 @@ If you've just added `/hello`, stop Bouncer with `Ctrl+C`, run
 test server.
 
 Do the same if you change anything in `data`, such as the name, description,
-options or default permissions.
+options or Discord's default command permissions.
 
-If you've only changed what happens inside `execute`, just restart Bouncer.
+If you've only changed `permission` or what happens inside `execute`,
+just restart Bouncer.
+
 Discord doesn't need to be informed every time I change my mind about
 whether "Hello" should have an exclamation mark.
 
@@ -317,16 +379,14 @@ Decide whether the reply needs to be private when you defer it. You can't
 make a public reply private by editing it afterwards. If you need to send
 another message, use `followUp()` and set its visibility too.
 
-If someone gives you an invalid option or doesn't have permission, tell
-them what's wrong and return. For unexpected errors, let them reach the
+If someone gives you an invalid option or tries to moderate someone they
+can't, tell them what's wrong and return. For unexpected errors, let them reach the
 [command handler](src/handlers/command-handler.ts). It logs the error and
 handles the reply depending on whether you've already replied or deferred.
 There's no need to copy the same `try/catch` into every command.
 
 Please give the command a go in your test server before opening a PR.
-If it has a permission check, try it with and without the permission.
-Let us know what you tried. GitHub can tell us whether the code builds,
-but it's yet to tell me whether I've accidentally let everyone use `/ban`.
+Let us know what you tried and anything you couldn't test in Discord.
 
 ## Writing tests
 
@@ -351,6 +411,20 @@ wrong folder.
 
 If you're fixing a bug, try writing a test that reproduces it first.
 That way we'll know if someone manages to break it again.
+
+### Testing permissions
+
+If you're adding or changing a permission, please test what happens
+when someone has it and when they don't.
+
+The [permission tests](tests/permissions.test.js) cover presets and
+overrides. The [command handler tests](tests/command-handler.test.js)
+use a pretend Discord interaction so you can check whether `execute`
+actually ran. You can run both with `npm test` without a bot token.
+
+Please check the command didn't run when it shouldn't have. Getting a
+lovely message telling you that you can't ban someone is somewhat
+redundant if we've gone ahead and banned them anyway.
 
 ### Testing database changes
 

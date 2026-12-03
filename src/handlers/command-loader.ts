@@ -3,6 +3,7 @@ import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Command } from "../types/command.js";
 import { logger } from "../utils/logger.js";
+import { isPermission } from "../permissions/access.js";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -13,6 +14,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isCommand(value: unknown): value is Command {
   return (
     isObject(value) &&
+    (value.permission === null || isPermission(value.permission)) &&
     isObject(value.data) &&
     typeof value.data.name === "string" &&
     value.data.name.length > 0 &&

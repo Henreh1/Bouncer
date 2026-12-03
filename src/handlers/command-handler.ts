@@ -1,10 +1,12 @@
 import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
 import type { Command } from "../types/command.js";
 import { logger } from "../utils/logger.js";
+import { hasPermission, type StaffRole } from "../permissions/access.js";
 
 export async function handleCommand(
   interaction: ChatInputCommandInteraction,
   commands: ReadonlyMap<string, Command>,
+  roles: readonly StaffRole[] = [],
 ): Promise<void> {
   const name = interaction.commandName;
   const command = commands.get(name);
@@ -15,6 +17,16 @@ export async function handleCommand(
 
     await interaction.reply({
       content: "That command is currently unavailable.",
+      flags: MessageFlags.Ephemeral,
+    });
+
+    return;
+  }
+
+  // Saves us having to remember to check permissions in every command.
+  if (command.permission !== null && !hasPermission(roles, command.permission)) {
+    await interaction.reply({
+      content: "You don't have permission to use this command.",
       flags: MessageFlags.Ephemeral,
     });
 

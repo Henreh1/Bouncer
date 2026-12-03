@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { hasPermission } from "../src/permissions/access.ts";
+
+const moderator = { preset: "moderator" };
+const senior = { preset: "senior_moderator" };
+const manager = { preset: "community_manager" };
+
+test("Members without a staff role can't send rule reminders", () => {
+  assert.equal(hasPermission([], "rules.send"), false);
+});
+
+test("Bouncers can send reminders and log incidents, but can't ban by default", () => {
+  assert.equal(hasPermission([moderator], "rules.send"), true);
+  assert.equal(hasPermission([moderator], "moderation.log"), true);
+  assert.equal(hasPermission([moderator], "moderation.ban"), false);
+});
+
+test("Keeping the Bouncer role doesn't take permissions away from a Senior Bouncer", () => {
+  const junior = { ...moderator, overrides: { "moderation.ban": false } };
+
+  assert.equal(hasPermission([junior, senior], "moderation.ban"), true);
+  assert.equal(hasPermission([senior, junior], "moderation.ban"), true);
+});
+
+test("A lower role can't grant something the higher role denies", () => {
+  const junior = { ...moderator, overrides: { "moderation.ban": true } };
+  const restricted = { ...senior, overrides: { "moderation.ban": false } };
+
+  assert.equal(hasPermission([junior, restricted], "moderation.ban"), false);
+});
+
+test("Only the highest preset contributes its defaults and overrides", () => {
+  const junior = { ...moderator, overrides: { "settings.manage": true } };
+
+  assert.equal(hasPermission([junior, senior], "settings.manage"), false);
+  assert.equal(hasPermission([junior, senior, manager], "settings.manage"), true);
+});
+
+test("Removing an override restores the preset", () => {
+  const overrides = { "moderation.ban": true };
+  const role = { ...moderator, overrides };
+
+  assert.equal(hasPermission([role], "moderation.ban"), true);
+
+  delete overrides["moderation.ban"];
+
+  assert.equal(hasPermission([role], "moderation.ban"), false);
+});
+
+test("An explicit denial wins between roles at the same level", () => {
+  const allowed = { ...senior, overrides: { "moderation.ban": true } };
+  const denied = { ...senior, overrides: { "moderation.ban": false } };
+
+  assert.equal(hasPermission([allowed, denied], "moderation.ban"), false);
+  assert.equal(hasPermission([denied, allowed], "moderation.ban"), false);
+});
