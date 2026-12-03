@@ -87,3 +87,70 @@ test("Bouncer refuses to run against a newer database", () => {
     database.close();
   }
 });
+
+test("Upgrading from version 1 keeps the moderation forum and adds staff roles", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  // Pretend we've already been running Bouncer for a bit.
+  runMigrations(database, migrations.slice(0, 1));
+
+  database.exec(`
+    INSERT INTO server_settings (guild_id, moderation_forum_id)
+    VALUES ('server-a', 'forum-a');
+  `);
+
+  runMigrations(database, migrations.slice(0, 2));
+
+  const settings = database
+    .prepare("SELECT moderation_forum_id FROM server_settings WHERE guild_id = ?")
+    .get("server-a");
+
+  assert.equal(settings.moderation_forum_id, "forum-a");
+  assert.equal(database.prepare("PRAGMA user_version").get().user_version, 2);
+
+  database.exec(`
+    INSERT INTO staff_roles (guild_id, role_id, preset)
+    VALUES ('server-a', 'role-a', 'moderator');
+
+    INSERT INTO staff_role_overrides (guild_id, role_id, permission, allowed)
+    VALUES ('server-a', 'role-a', 'rules.send', 0);
+  `);
+});
+
+test("Removing a staff role only clears overrides for that role in that server", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  database.exec("PRAGMA foreign_keys = ON");
+  runMigrations(database, migrations);
+
+  // Reuse a fake role ID so we'll notice if we forget to check the server.
+  database.exec(`
+    INSERT INTO server_settings (guild_id) VALUES ('server-a'), ('server-b');
+
+    INSERT INTO staff_roles (guild_id, role_id, preset) VALUES
+      ('server-a', 'role-a', 'moderator'),
+      ('server-a', 'role-b', 'moderator'),
+      ('server-b', 'role-a', 'moderator');
+
+    INSERT INTO staff_role_overrides (guild_id, role_id, permission, allowed) VALUES
+      ('server-a', 'role-a', 'rules.send', 0),
+      ('server-a', 'role-b', 'rules.send', 0),
+      ('server-b', 'role-a', 'rules.send', 0);
+
+    DELETE FROM staff_roles WHERE guild_id = 'server-a' AND role_id = 'role-a';
+  `);
+
+  const remaining = database
+    .prepare("SELECT guild_id, role_id FROM staff_role_overrides ORDER BY guild_id, role_id")
+    .all();
+
+  assert.deepEqual(
+    remaining.map((row) => [row.guild_id, row.role_id]),
+    [
+      ["server-a", "role-b"],
+      ["server-b", "role-a"],
+    ],
+  );
+});
