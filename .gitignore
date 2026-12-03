@@ -23,3 +23,9 @@ Thumbs.db
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Local databases and their various accompanying bits and bobs
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
