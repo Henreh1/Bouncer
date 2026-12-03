@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx src/index.ts",
-    "build": "tsc",
+    "deploy:commands": "node --env-file-if-exists=.env --import tsx src/scripts/deploy-commands.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc --noEmit",
     "typecheck:watch": "tsc --noEmit --watch",
