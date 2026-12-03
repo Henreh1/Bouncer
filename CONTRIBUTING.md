@@ -413,13 +413,26 @@ npm run format
 npm run check
 ```
 
-In your pull request, please include:
+GitHub will automatically fill in the pull request description with a
+template. Please fill it in as best you can.
+
+The main things we'd like to know are:
 
 - What you've changed.
 - Why you've changed it.
 - How you've tested it.
-- Any known issues or limitations.
-- Screenshots if you've changed anything users will see.
+- Anything we need to know before merging.
+
+If you've made any changes to how something looks in Discord, screenshots
+are always appreciated. Just make sure there's nothing in them that
+shouldn't be shared publicly.
+
+If you're fixing an existing issue, please link it in your pull request.
+You can use `Closes #123` to automatically close the issue when your
+changes are merged.
+
+Feel free to remove any sections of the template that aren't relevant.
+If you've fixed a typo, I'm not expecting an essay on the matter.
 
 Try to keep pull requests focused on one feature or fix. Reviewing a new
 command becomes considerably more entertaining when someone has also
