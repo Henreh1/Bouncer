@@ -214,8 +214,46 @@ Try to keep pull requests focused on one feature or fix. Reviewing a new
 command becomes considerably more entertaining when someone has also
 refactored the entire project in the same pull request.
 
-Changes should be reviewed and approved by at least one other contributor
-before being merged into `main`.
+## Code reviews
+
+All changes go through a pull request.
+
+You'll need at least one approval from another contributor with write access
+before your changes can be merged into `main`.
+
+If you push further changes after getting approval, GitHub will dismiss the
+previous approval and someone will need to have another look.
+
+Please make sure any review comments have been addressed and conversations
+resolved before merging.
+
+If someone requests changes, don't take it personally. We're all going to
+write questionable code at some point. Myself especially :D
+
+Larger changes may warrant a few more people having a look, particularly
+if you're messing with permissions or moderation functionality.
+
+### Automated checks
+
+Whenever you open a pull request or push changes to an existing one,
+GitHub will automatically check the following:
+
+- Formatting
+- ESLint
+- TypeScript
+- Whether the project actually builds
+
+You can run these checks yourself with `npm run check`.
+
+All checks must pass before anything can be merged into `main`.
+
+### Overriding reviews
+
+As the repository owner, I can override the review requirement if necessary.
+I'd still like to have my own changes reviewed wherever possible, given
+that I'm just as capable of breaking things as everyone else.
+
+The automated checks apply to everyone, myself included.
 
 ## Found a bug?
 
