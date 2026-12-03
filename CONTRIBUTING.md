@@ -76,11 +76,34 @@ or empty, which saves us finding out at a considerably less convenient time.
 
 ## Running Bouncer
 
-Once you've sorted your `.env` file, you can start Bouncer in development mode.
+Once you've sorted your `.env` file, you'll need to register the slash
+commands with Discord.
+
+```sh
+npm run deploy:commands
+```
+
+This registers the commands in the test server you've specified in your
+`.env` file.
+
+Once that's done, you can start Bouncer.
 
 ```sh
 npm run dev
 ```
+
+You should see something along these lines in the terminal.
+
+```text
+[INFO] Starting Bouncer...
+[INFO] Loaded 1 command(s).
+[INFO] Logged in as Bouncer#1234
+[INFO] Connected to 1 server(s).
+[INFO] Bouncer is bouncing!
+```
+
+Head over to your test server and give `/ping` a go. Bouncer should
+respond with `Pong!`.
 
 You'll need to manually restart Bouncer when you want to test your changes.
 
@@ -98,15 +121,6 @@ npm run typecheck:watch
 This will check your code whenever you save changes without restarting
 the bot.
 
-If everything has gone to plan, you should see something along the lines of:
-
-```text
-[INFO] Starting Bouncer...
-[INFO] Logged in as Bouncer#1234
-[INFO] Connected to 1 server(s).
-[INFO] Bouncer is bouncing!
-```
-
 If you want to test the compiled version, stop the development instance
 and run:
 
@@ -117,18 +131,106 @@ npm start
 
 ## Useful commands
 
-| Command                   | What it does                                        |
-| ------------------------- | --------------------------------------------------- |
-| `npm run dev`             | Starts the development bot                          |
-| `npm run build`           | Compiles the TypeScript                             |
-| `npm run typecheck:watch` | Continuously checks TypeScript as you work          |
-| `npm start`               | Runs the compiled application                       |
-| `npm run typecheck`       | Checks for TypeScript errors                        |
-| `npm run lint`            | Checks for linting issues                           |
-| `npm run lint:fix`        | Fixes what ESLint can fix                           |
-| `npm run format`          | Formats the project                                 |
-| `npm run format:check`    | Checks the formatting                               |
-| `npm run check`           | Runs all of the above checks and builds the project |
+| Command                   | What it does                                               |
+| ------------------------- | ---------------------------------------------------------- |
+| `npm run deploy:commands` | Registers or updates slash commands in your test server    |
+| `npm run dev`             | Starts the development bot                                 |
+| `npm run build`           | Compiles the TypeScript                                    |
+| `npm run typecheck:watch` | Continuously checks TypeScript as you work                 |
+| `npm start`               | Runs the compiled application                              |
+| `npm run typecheck`       | Checks for TypeScript errors                               |
+| `npm run lint`            | Checks for linting issues                                  |
+| `npm run lint:fix`        | Fixes what ESLint can fix                                  |
+| `npm run format`          | Formats the project                                        |
+| `npm run format:check`    | Checks the formatting                                      |
+| `npm run check`           | Checks formatting, lint and types, then builds the project |
+
+## Adding a slash command
+
+Have a look at [`/ping`](src/commands/general/ping.ts) first. It's deliberately
+boring, which makes it quite handy to copy.
+
+Say we wanted a `/hello` command. We'd create `src/commands/general/hello.ts`
+and put the following in it.
+
+```ts
+import { SlashCommandBuilder } from "discord.js";
+import type { Command } from "../../types/command.js";
+
+export default {
+  data: new SlashCommandBuilder().setName("hello").setDescription("Say hello to Bouncer.").toJSON(),
+
+  async execute(interaction) {
+    await interaction.reply("Hello :D");
+  },
+} satisfies Command;
+```
+
+`data` tells Discord what to show when someone types `/`. `execute` is what
+Bouncer runs when they actually use the command. The [`Command` type](src/types/command.ts)
+keeps us all using the same format.
+
+The `.js` on the import is intentional. That's what the file will be called
+once TypeScript has compiled it.
+
+The [command loader](src/handlers/command-loader.ts) goes through
+`src/commands` and all its subfolders when Bouncer starts. Pop your command
+in whichever folder makes sense. There's no list to update in `src/index.ts`.
+
+Please keep helpers outside that folder. The loader will try to load them
+as commands and complain. It'll also complain if two commands have the same
+name, even if they're in different folders.
+
+### When do I need to deploy commands?
+
+If you've just added `/hello`, stop Bouncer with `Ctrl+C`, run
+`npm run deploy:commands`, then `npm run dev` and give it a go in your
+test server.
+
+Do the same if you change anything in `data`, such as the name, description,
+options or default permissions.
+
+If you've only changed what happens inside `execute`, just restart Bouncer.
+Discord doesn't need to be informed every time I change my mind about
+whether "Hello" should have an exclamation mark.
+
+The [deploy script](src/scripts/deploy-commands.ts) registers each command
+individually in `DISCORD_GUILD_ID`. If you rename or delete one, the old name
+stays registered until it's removed separately. Once you've restarted
+Bouncer, using the old name will get you a "currently unavailable" reply.
+Please mention any old names in your PR so we know what to tidy up.
+
+### Replies and errors
+
+For something quick like `/ping`, `await interaction.reply(...)` is fine.
+If you're going to be waiting on something, defer the reply first and use
+`editReply()` once you're done.
+
+For example, if only the person running the command should see the result,
+import `MessageFlags` from `discord.js` and do this inside `execute`.
+
+```ts
+await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+// Do whatever we're waiting on here.
+
+await interaction.editReply("All sorted.");
+```
+
+Decide whether the reply needs to be private when you defer it. You can't
+make a public reply private by editing it afterwards. If you need to send
+another message, use `followUp()` and set its visibility too.
+
+If someone gives you an invalid option or doesn't have permission, tell
+them what's wrong and return. For unexpected errors, let them reach the
+[command handler](src/handlers/command-handler.ts). It logs the error and
+handles the reply depending on whether you've already replied or deferred.
+There's no need to copy the same `try/catch` into every command.
+
+Please give the command a go in your test server before opening a PR.
+If it has a permission check, try it with and without the permission.
+Let us know what you tried. GitHub can tell us whether the code builds,
+but it's yet to tell me whether I've accidentally let everyone use `/ban`.
 
 ## Branches
 
@@ -210,13 +312,14 @@ logger.warn("Couldn't find the moderation log channel.");
 logger.debug("Loading commands...");
 ```
 
-If you're catching an error, you can pass it to the logger as well.
+If something optional fails, like posting a startup message to a log
+channel, you can pass the error to the logger and carry on.
 
 ```ts
 try {
-  await interaction.reply("Pong!");
+  await logChannel.send("Bouncer is online.");
 } catch (error) {
-  logger.error("Failed to respond to /ping.", error);
+  logger.error("Couldn't post the startup message.", error);
 }
 ```
 
