@@ -66,6 +66,7 @@ All of the environment variables Bouncer uses can be found in `.env.example`.
 | `DISCORD_CLIENT_ID` | Your Discord application's ID                 |
 | `DISCORD_GUILD_ID`  | The ID of your test server                    |
 | `BOUNCER_DEBUG`     | Enables additional logging when set to `true` |
+| `BOUNCER_DATA_DIR`  | Optional directory for storing Bouncer's data |
 
 If you're adding a new environment variable, please remember to update
 `.env.example` and this table so the rest of us know it exists.
@@ -73,6 +74,81 @@ If you're adding a new environment variable, please remember to update
 For required environment variables, use the `requireEnv()` helper in
 `src/config/environment.ts`. It'll complain if the variable is missing
 or empty, which saves us finding out at a considerably less convenient time.
+
+## Local database
+
+Bouncer uses SQLite, which is included with our version of Node.js.
+You don't need to install or run a separate database server.
+
+By default, Bouncer stores `bouncer.sqlite` in a `.bouncer` folder in your
+home directory.
+
+You can change this by setting `BOUNCER_DATA_DIR` in your `.env` file.
+Unless you've got a particular reason to change it, you're fine leaving
+it alone.
+
+Please don't commit your database to the repository. I would rather
+not have everyone's moderation history available on GitHub.
+
+### Database migrations
+
+Bouncer sorts out its database when it starts up. If you've pulled changes
+that include a new migration, restarting Bouncer will apply it for you.
+
+A migration is a change to the database that we can apply to an existing
+installation. I'd quite like to avoid telling the moderation team they've
+lost six months of moderation history because I wanted another column
+in a table.
+
+If you need to change the database, have a look at
+[`001-server-settings.ts`](src/database/migrations/001-server-settings.ts)
+for an example.
+
+1. Create a file in `src/database/migrations` using the next available number.
+2. Export your SQL as the default export.
+3. Import it in [the migrations index](src/database/migrations/index.ts).
+4. Add it to the bottom of the `migrations` array.
+5. Test it on a fresh database and one containing existing data.
+
+Bouncer keeps track of how far it's got through that array. The order of
+the array matters. The numbers in the filenames are there for our benefit.
+
+Please don't edit, remove or reorder released migrations. If something
+needs correcting, add another migration. If someone else has merged one
+whilst you've been working on yours, check the numbering and order against
+`main` before merging your PR.
+
+The [migration runner](src/database/migration.ts) applies all outstanding
+migrations in one transaction. If one fails, the whole batch rolls back
+and Bouncer stops before connecting to Discord. It'll also stop if your
+database is newer than the version of Bouncer you're running.
+
+### Database repositories
+
+Functions for reading and writing data live in `src/database/repositories`.
+Please keep queries in the relevant repository wherever possible. It saves
+us digging through half the commands directory when we change how something
+is stored.
+
+Use parameterised queries when passing values to SQL statements. Keep
+Discord IDs as strings. Some of them are large enough for JavaScript to
+start taking liberties with the last few digits.
+
+### Server settings
+
+When Bouncer starts, it loads the settings for `DISCORD_GUILD_ID` and
+creates a record if it's the first time we've seen that server. Each
+server gets its own settings, so switching test servers won't overwrite
+the previous server's choice of moderation forum.
+
+Have a look at the [server settings repository](src/database/repositories/server-settings.ts)
+if you need to read or update those settings.
+
+If you're adding something configurable, think about who'll need to
+change it. Things Bouncer needs to start up belong in the environment.
+Things the moderation team should be able to change belong in the server
+settings. I'd quite like them to be able to change a channel without
+having to learn TypeScript or wake one of us up.
 
 ## Running Bouncer
 
@@ -97,10 +173,21 @@ You should see something along these lines in the terminal.
 ```text
 [INFO] Starting Bouncer...
 [INFO] Loaded 1 command(s).
+[INFO] Database connection established.
+[INFO] Database ready (version 1).
+[INFO] Server settings loaded.
+[INFO] No moderation forum has been configured yet.
 [INFO] Logged in as Bouncer#1234
 [INFO] Connected to 1 server(s).
 [INFO] Bouncer is bouncing!
 ```
+
+Don't worry if Bouncer tells you there's no moderation forum configured
+on your first run. That's expected. The database version and command count
+will change as we add things.
+
+You can stop Bouncer with `Ctrl+C`. This gives it a chance to disconnect
+from Discord and close the database connection.
 
 Head over to your test server and give `/ping` a go. Bouncer should
 respond with `Pong!`.
@@ -131,20 +218,21 @@ npm start
 
 ## Useful commands
 
-| Command                   | What it does                                               |
-| ------------------------- | ---------------------------------------------------------- |
-| `npm run deploy:commands` | Registers or updates slash commands in your test server    |
-| `npm run dev`             | Starts the development bot                                 |
-| `npm run clean`           | Removes the compiled output                                |
-| `npm run build`           | Clears the previous build and compiles the TypeScript      |
-| `npm run typecheck:watch` | Continuously checks TypeScript as you work                 |
-| `npm start`               | Runs the compiled application                              |
-| `npm run typecheck`       | Checks for TypeScript errors                               |
-| `npm run lint`            | Checks for linting issues                                  |
-| `npm run lint:fix`        | Fixes what ESLint can fix                                  |
-| `npm run format`          | Formats the project                                        |
-| `npm run format:check`    | Checks the formatting                                      |
-| `npm run check`           | Checks formatting, lint and types, then builds the project |
+| Command                   | What it does                                                         |
+| ------------------------- | -------------------------------------------------------------------- |
+| `npm run deploy:commands` | Registers or updates slash commands in your test server              |
+| `npm run dev`             | Starts the development bot                                           |
+| `npm run clean`           | Removes the compiled output                                          |
+| `npm run build`           | Clears the previous build and compiles the TypeScript                |
+| `npm run typecheck:watch` | Continuously checks TypeScript as you work                           |
+| `npm start`               | Runs the compiled application                                        |
+| `npm run typecheck`       | Checks for TypeScript errors                                         |
+| `npm run lint`            | Checks for linting issues                                            |
+| `npm run lint:fix`        | Fixes what ESLint can fix                                            |
+| `npm run format`          | Formats the project                                                  |
+| `npm run format:check`    | Checks the formatting                                                |
+| `npm test`                | Runs the automated tests                                             |
+| `npm run check`           | Checks formatting, lint and types, runs tests and builds the project |
 
 Running `npm run build` clears the `dist` folder before compiling the
 project. This stops old commands hanging around after they've been
@@ -240,6 +328,73 @@ If it has a permission check, try it with and without the permission.
 Let us know what you tried. GitHub can tell us whether the code builds,
 but it's yet to tell me whether I've accidentally let everyone use `/ban`.
 
+## Writing tests
+
+We use Node's built-in test runner. You can run the tests without starting
+Bouncer or connecting to Discord.
+
+```sh
+npm test
+```
+
+They're also included in `npm run check`, so GitHub runs them on pull
+requests against `main`.
+
+Put your tests in the `tests` directory at the root of the project. Name
+the file something like `server-settings.test.js`.
+
+That's `.test.js`, singular. Ask me how I know.
+
+If you've added a test, check that its name actually appears in the output.
+The other tests can all pass quite happily whilst yours is sat in the
+wrong folder.
+
+If you're fixing a bug, try writing a test that reproduces it first.
+That way we'll know if someone manages to break it again.
+
+### Testing database changes
+
+Use a fresh in-memory SQLite database for each test. For example, this
+checks that a new database gets all the migrations.
+
+```js
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+
+import { runMigrations } from "../src/database/migration.ts";
+import { migrations } from "../src/database/migrations/index.ts";
+
+test("A new database receives all migrations", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  runMigrations(database, migrations);
+
+  assert.equal(database.prepare("PRAGMA user_version").get().user_version, migrations.length);
+});
+```
+
+This gives you a database to mess around with without touching the one
+your development bot uses. If you're changing how we store something,
+put some made-up data in there first and check it survives the upgrade.
+
+Have a look at the [migration tests](tests/migrations.test.js) and
+[server settings tests](tests/server-settings.test.js) for more examples.
+
+### A few things to keep in mind
+
+- Give your tests names that tell us what broke.
+- Test what happens when things go wrong as well.
+- Each test should work on its own, regardless of which ones ran before it.
+- Keep tests independent of your local `.env` file and Discord.
+- Don't use real moderation records or member information as test data.
+- Clean up any resources your tests create, even if the test fails.
+
+If you've changed how something works in Discord, give it a go with your
+development bot as well. Passing a bunch of automated tests doesn't
+necessarily mean you've managed to get Discord to do what you wanted.
+
 ## Branches
 
 Please create a separate branch for whatever you're working on.
@@ -295,6 +450,10 @@ You don't need to explain what every line of TypeScript does. Just keep in
 mind that someone is going to have to come back and read this in six months.
 
 Knowing me, that someone will probably be me.
+
+You're more than welcome to have a bit of personality in your comments.
+You've probably noticed I've already taken full advantage of this.
+Just make sure they're still helpful to whoever ends up reading them.
 
 ## Logging
 
@@ -465,6 +624,7 @@ GitHub will automatically check the following:
 - Formatting
 - ESLint
 - TypeScript
+- Automated tests
 - Whether the project actually builds
 
 You can run these checks yourself with `npm run check`.

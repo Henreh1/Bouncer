@@ -35,5 +35,5 @@ jobs:
         run: npm ci
 
       # Same checks we run locally before pushing.
-      - name: Check formatting, linting, types and build
+      - name: Check formatting, linting, types, tests and build
         run: npm run check
