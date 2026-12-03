@@ -35,15 +35,6 @@ cd Bouncer
 npm ci
 ```
 
-To run the project in development mode:
-
-```sh
-npm run dev
-```
-
-This will automatically restart the application whenever you save a source
-file.
-
 ## Setting up your development bot
 
 You'll need to create your own Discord bot for testing. You can do this
@@ -65,19 +56,79 @@ If you're testing something particularly destructive, please make sure
 you're in the right server. I'd rather not have to explain to the rest of
 the moderation team why everyone has suddenly been banned.
 
+## Environment variables
+
+All of the environment variables Bouncer uses can be found in `.env.example`.
+
+| Variable            | Description                                   |
+| ------------------- | --------------------------------------------- |
+| `DISCORD_TOKEN`     | Your development bot's token                  |
+| `DISCORD_CLIENT_ID` | Your Discord application's ID                 |
+| `DISCORD_GUILD_ID`  | The ID of your test server                    |
+| `BOUNCER_DEBUG`     | Enables additional logging when set to `true` |
+
+If you're adding a new environment variable, please remember to update
+`.env.example` and this table so the rest of us know it exists.
+
+For required environment variables, use the `requireEnv()` helper in
+`src/config/environment.ts`. It'll complain if the variable is missing
+or empty, which saves us finding out at a considerably less convenient time.
+
+## Running Bouncer
+
+Once you've sorted your `.env` file, you can start Bouncer in development mode.
+
+```sh
+npm run dev
+```
+
+You'll need to manually restart Bouncer when you want to test your changes.
+
+Discord rate limits how often a bot can identify with the Gateway. Having
+the bot restart every time someone saves a file seems like a rather good
+way of annoying Discord, especially if you've got auto-save enabled.
+
+If you'd like to automatically check your TypeScript while working, you
+can run the following in a separate terminal:
+
+```sh
+npm run typecheck:watch
+```
+
+This will check your code whenever you save changes without restarting
+the bot.
+
+If everything has gone to plan, you should see something along the lines of:
+
+```text
+[INFO] Starting Bouncer...
+[INFO] Logged in as Bouncer#1234
+[INFO] Connected to 1 server(s).
+[INFO] Bouncer is bouncing!
+```
+
+If you want to test the compiled version, stop the development instance
+and run:
+
+```sh
+npm run build
+npm start
+```
+
 ## Useful commands
 
-| Command                | What it does                                        |
-| ---------------------- | --------------------------------------------------- |
-| `npm run dev`          | Runs the project in development mode                |
-| `npm run build`        | Compiles the TypeScript                             |
-| `npm start`            | Runs the compiled application                       |
-| `npm run typecheck`    | Checks for TypeScript errors                        |
-| `npm run lint`         | Checks for linting issues                           |
-| `npm run lint:fix`     | Fixes what ESLint can fix                           |
-| `npm run format`       | Formats the project                                 |
-| `npm run format:check` | Checks the formatting                               |
-| `npm run check`        | Runs all of the above checks and builds the project |
+| Command                   | What it does                                        |
+| ------------------------- | --------------------------------------------------- |
+| `npm run dev`             | Starts the development bot                          |
+| `npm run build`           | Compiles the TypeScript                             |
+| `npm run typecheck:watch` | Continuously checks TypeScript as you work          |
+| `npm start`               | Runs the compiled application                       |
+| `npm run typecheck`       | Checks for TypeScript errors                        |
+| `npm run lint`            | Checks for linting issues                           |
+| `npm run lint:fix`        | Fixes what ESLint can fix                           |
+| `npm run format`          | Formats the project                                 |
+| `npm run format:check`    | Checks the formatting                               |
+| `npm run check`           | Runs all of the above checks and builds the project |
 
 ## Branches
 
@@ -134,6 +185,55 @@ You don't need to explain what every line of TypeScript does. Just keep in
 mind that someone is going to have to come back and read this in six months.
 
 Knowing me, that someone will probably be me.
+
+## Logging
+
+We've got a logger in `src/utils/logger.ts`. Please use it wherever possible
+so our logs are consistent and relatively easy to read.
+
+There are four logging levels available.
+
+| Level   | When to use it                                      |
+| ------- | --------------------------------------------------- |
+| `info`  | General information about what Bouncer is doing     |
+| `warn`  | Something unexpected happened but we can carry on   |
+| `error` | Something has gone wrong                            |
+| `debug` | Extra information for figuring out why things broke |
+
+For example, from a file in `src`:
+
+```ts
+import { logger } from "./utils/logger.js";
+
+logger.info("Bouncer is bouncing!");
+logger.warn("Couldn't find the moderation log channel.");
+logger.debug("Loading commands...");
+```
+
+If you're catching an error, you can pass it to the logger as well.
+
+```ts
+try {
+  await interaction.reply("Pong!");
+} catch (error) {
+  logger.error("Failed to respond to /ping.", error);
+}
+```
+
+This gives us a stack trace when an Error is thrown, which is considerably
+more useful than just telling us something broke.
+
+All timestamps are in UTC so we don't have to sit there working out what
+time it was for everyone else.
+
+Debug logging is disabled by default. If you need it, set
+`BOUNCER_DEBUG=true` in your `.env` file and restart Bouncer.
+
+Please try to keep particularly noisy logs behind `logger.debug()`.
+I'd quite like to be able to read the console without having to pause
+the rotation of the earth.
+
+Also, please don't log bot tokens or anything else that should be kept private.
 
 ## Adding dependencies
 
