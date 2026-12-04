@@ -1,11 +1,38 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hasPermission, resolveStaffRoles } from "../src/permissions/access.ts";
+import {
+  getHighestStaffPreset,
+  hasPermission,
+  resolveStaffRoles,
+} from "../src/permissions/access.ts";
 
 const moderator = { preset: "moderator" };
 const senior = { preset: "senior_moderator" };
 const manager = { preset: "community_manager" };
+
+test("Members without a staff role don't have a staff preset", () => {
+  assert.equal(getHighestStaffPreset([]), null);
+});
+
+test("A single staff role returns its configured preset", () => {
+  assert.equal(getHighestStaffPreset([moderator]), "moderator");
+});
+
+test("The highest staff preset wins regardless of the order Discord gives us the roles", () => {
+  assert.equal(getHighestStaffPreset([moderator, senior]), "senior_moderator");
+  assert.equal(getHighestStaffPreset([senior, moderator]), "senior_moderator");
+  assert.equal(getHighestStaffPreset([moderator, manager, senior]), "community_manager");
+});
+
+test("Permission overrides don't change someone's staff preset", () => {
+  const spicyModerator = {
+    ...moderator,
+    overrides: { "moderation.ban": true },
+  };
+
+  assert.equal(getHighestStaffPreset([spicyModerator]), "moderator");
+});
 
 test("Members without a staff role can't send rule reminders", () => {
   assert.equal(hasPermission([], "rules.send"), false);
@@ -65,7 +92,7 @@ test("Members only get staff roles they actually hold", () => {
 
   const roles = resolveStaffRoles("server-a", ["role-a", "unrelated"], configured);
 
-  assert.deepEqual(roles, [moderator]);
+  assert.deepEqual(roles, [{ ...moderator, roleId: "role-a" }]);
   assert.equal(hasPermission(roles, "settings.manage"), false);
 });
 

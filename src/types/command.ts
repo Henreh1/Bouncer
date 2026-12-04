@@ -3,12 +3,12 @@ import type {
   ChatInputCommandInteraction,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "discord.js";
-import type { Permission, StaffRole } from "../permissions/access.js";
+import type { MatchedStaffRole, Permission } from "../permissions/access.js";
 
 // Bits and bobs our commands might need whilst they're running.
 export interface CommandContext {
   getDatabase(): DatabaseSync;
-  getStaffRoles(): readonly StaffRole[];
+  getStaffRoles(): readonly MatchedStaffRole[];
 }
 
 // Every slash command needs to tell Discord what it is,

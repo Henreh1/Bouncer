@@ -48,7 +48,8 @@ through the [Discord Developer Portal](https://discord.com/developers/applicatio
 2. Head over to the Bot tab and generate a token.
 3. Create a separate Discord server for testing.
 4. Install the bot in your test server with the `bot` and `applications.commands`
-   scopes. The bot itself doesn't need Administrator for `/setup` or `/ping`.
+   scopes. The bot itself doesn't need Administrator for any of our current
+   commands.
 5. Copy `.env.example` to `.env` and fill in your own details.
 
 Please use your own bot token when working on Bouncer. This allows everyone
@@ -182,7 +183,7 @@ You should see something along these lines in the terminal.
 
 ```text
 [INFO] Starting Bouncer...
-[INFO] Loaded 2 command(s).
+[INFO] Loaded 3 command(s).
 [INFO] Database connection established.
 [INFO] Database ready (version 3).
 [INFO] Server settings loaded.
@@ -210,7 +211,9 @@ Leave Bouncer running and head over to your test server.
 4. Press **Save settings**. If you cancel or leave the menu open for five
    minutes, nothing gets saved.
 5. Give yourself one of the roles you selected and run
-   [`/ping`](src/commands/general/ping.ts). You should get `Pong!`.
+   [`/permissions`](src/commands/general/permissions.ts). Only you should
+   see the reply. Check the role under **Your permissions come from**.
+6. Try [`/ping`](src/commands/general/ping.ts) too. You should get `Pong!`.
 
 Setup tells Bouncer which roles to recognise. You still assign those
 roles to people in Discord. Owning the server gets you through setup,
@@ -365,11 +368,20 @@ for each command. Both functions do their work when you call them.
   Pass it to the relevant repository function. Bouncer closes it on
   shutdown, so please don't close it halfway through someone else's evening.
 - `context.getStaffRoles()` looks up the caller's configured staff roles
-  for this server. It can return several matches or none at all. Use
-  [`hasPermission()`](src/permissions/access.ts) if you need to check
-  a particular permission whilst the command is running.
+  for this server. Each match gives you the Discord `roleId`, the
+  `preset` and any `overrides`. You'll get an empty array if none match.
 
-For example, a command next to `/ping` can import `getServerSettings`
+If you need to display someone's preset, use `getHighestStaffPreset(roles)`.
+It returns `null` if they haven't got one. To check whether they can do
+something, pass **all** the matched roles to `hasPermission(roles, permission)`.
+Two roles can share a preset and disagree about whether you're allowed
+to ban someone. We've already had the pleasure of working that one out
+in [access.ts](src/permissions/access.ts).
+
+The [permissions panel](src/ui/permissions-panel.ts) uses both helpers.
+Have a look there if you need to show the actual Discord roles too.
+
+For a database example, a command next to `/ping` can import `getServerSettings`
 from `../../database/repositories/server-settings.js` and `MessageFlags`
 from `discord.js`. Inside `execute(interaction, context)` you could do this.
 
@@ -432,7 +444,9 @@ a little adventure through the entire commands folder.
 
 If you need a new permission, add it in
 [access.ts](src/permissions/access.ts), decide which presets should have
-it by default and update the table above.
+it by default and update the table above. Give it a name in
+[`permissionNames`](src/ui/permissions-panel.ts) as well. That way it'll
+turn up in `/permissions` with something vaguely readable next to it.
 
 ### Staff roles and presets
 
@@ -650,6 +664,30 @@ The [permission tests](tests/permissions.test.js) cover matching roles,
 presets and overrides. The [command handler tests](tests/command-handler.test.js)
 use pretend Discord interactions and an in-memory database to check what
 actually runs. You can run the lot with `npm test` without a bot token.
+
+The [`/permissions` tests](tests/permissions-command.test.js) run the
+command through the handler and check the reply we'd send to Discord.
+For instance, giving a Moderator permission to ban should change the
+cross to a tick whilst still showing them as a Moderator.
+
+To run just those tests, use the following from the project root.
+
+```sh
+node --import tsx --test tests/permissions-command.test.js
+```
+
+If you set up both moderator roles in your test server, give yourself
+both and run `/permissions`. The senior role should appear under
+**Your permissions come from** and the regular one under
+**Other staff roles you have**. Take the senior role away and run it
+again. The regular role should move up and the second section should
+disappear.
+
+To check [who can see the commands](#hiding-commands-from-ordinary-members),
+try the command picker as an ordinary member with no staff roles or
+Administrator access. With the settings above, none of Bouncer's commands
+should appear. I can take every role off myself and still see the lot as
+the server owner.
 
 If you're changing [how we read a member's roles](src/permissions/interaction.ts),
 try both examples in the handler tests. Sometimes we get a list of role

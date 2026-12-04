@@ -18,6 +18,11 @@ export interface StaffRole {
   overrides?: Partial<Record<Permission, boolean>>;
 }
 
+// Quite handy to know which Discord role actually gave someone access.
+export interface MatchedStaffRole extends StaffRole {
+  roleId: string;
+}
+
 const PRESETS: Record<StaffPreset, readonly Permission[]> = {
   moderator: ["rules.send", "moderation.log"],
   senior_moderator: ["rules.send", "moderation.log", "moderation.ban"],
@@ -38,30 +43,42 @@ export function resolveStaffRoles(
   guildId: string,
   memberRoleIds: Iterable<string>,
   configuredRoles: ReadonlyMap<string, StaffRole>,
-): StaffRole[] {
-  const roles: StaffRole[] = [];
+): MatchedStaffRole[] {
+  const roles: MatchedStaffRole[] = [];
 
   for (const roleId of memberRoleIds) {
     // Let's avoid accidentally making the entire server moderators.
     if (roleId === guildId) continue;
 
     const role = configuredRoles.get(roleId);
-    if (role) roles.push(role);
+    if (role) roles.push({ ...role, roleId });
   }
 
   return roles;
 }
 
-export function hasPermission(roles: readonly StaffRole[], permission: Permission): boolean {
-  if (roles.length === 0) return false;
+// A Senior Bouncer might still have their regular Bouncer role.
+export function getHighestStaffPreset(roles: readonly StaffRole[]): StaffPreset | null {
+  let highest: StaffPreset | null = null;
 
-  // A Senior Bouncer might still have their regular Bouncer role.
-  const highestRank = Math.max(...roles.map((role) => PRESET_RANK[role.preset]));
+  for (const role of roles) {
+    if (highest === null || PRESET_RANK[role.preset] > PRESET_RANK[highest]) {
+      highest = role.preset;
+    }
+  }
+
+  return highest;
+}
+
+export function hasPermission(roles: readonly StaffRole[], permission: Permission): boolean {
+  const highest = getHighestStaffPreset(roles);
+
+  if (highest === null) return false;
 
   let allowed = false;
 
   for (const role of roles) {
-    if (PRESET_RANK[role.preset] !== highestRank) continue;
+    if (role.preset !== highest) continue;
 
     const override = role.overrides?.[permission];
 
