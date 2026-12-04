@@ -9,8 +9,8 @@ import type { Permission } from "../permissions/access.js";
 export interface Command {
   data: RESTPostAPIChatInputApplicationCommandsJSONBody;
 
-  // If everyone can use it, explicitly set this to null.
-  permission: Permission | null;
+  // We might give the community some toys eventually.
+  permission: "public" | "staff" | Permission;
 
   execute(interaction: ChatInputCommandInteraction): Promise<void>;
 }

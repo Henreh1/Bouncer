@@ -7,7 +7,7 @@ export default {
     .setDescription("Check whether Bouncer is awake.")
     .toJSON(),
 
-  permission: null,
+  permission: "staff",
 
   async execute(interaction) {
     await interaction.reply("Pong!");

@@ -24,14 +24,23 @@ export async function handleCommand(
   }
 
   try {
-    // No point asking SQLite if someone's allowed to use /ping.
-    if (command.permission !== null && !hasPermission(getRoles(), command.permission)) {
-      await interaction.reply({
-        content: "You don't have permission to use this command.",
-        flags: MessageFlags.Ephemeral,
-      });
+    // Only bother looking up staff roles if the command actually needs them.
+    if (command.permission !== "public") {
+      const roles = getRoles();
 
-      return;
+      const allowed =
+        command.permission === "staff"
+          ? roles.length > 0
+          : hasPermission(roles, command.permission);
+
+      if (!allowed) {
+        await interaction.reply({
+          content: "You don't have permission to use this command.",
+          flags: MessageFlags.Ephemeral,
+        });
+
+        return;
+      }
     }
 
     logger.debug(`Executing /${name}`);

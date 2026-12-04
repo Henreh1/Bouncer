@@ -40,14 +40,21 @@ whoever wrote that bit of the bot to wake up.
 
 ## What works at the moment?
 
-If you invite the development bot to your test server, you can run
-[`/ping`](src/commands/general/ping.ts) and it'll respond with `Pong!`.
+If you've got a configured staff role, you can run
+[`/ping`](src/commands/general/ping.ts) and Bouncer will respond with `Pong!`.
 
 Groundbreaking stuff, I know.
 
-That's currently our only command. Most of the work so far has gone into
-loading commands, storing settings and working out who's allowed to do
-what. We can already test those bits together without connecting to Discord.
+If you've just set Bouncer up, it'll probably tell you that you don't have
+permission to use it. This is intentional. We've managed to make a moderation
+bot that currently won't let us use our own commands until we configure
+some staff roles.
+
+That's next on the list :D
+
+Most of the work so far has gone into loading commands, storing settings
+and working out who's allowed to do what. We can already test those bits
+together without connecting to Discord.
 
 ### How staff permissions work
 
@@ -155,7 +162,7 @@ Roughly where we're up to. The order will probably change as we go.
 
 - [x] Staff presets, role assignments and individual permission overrides
 - [x] Match Discord roles and check access before running restricted commands
-- [ ] Make commands staff-only by default, including `/ping`
+- [x] Restrict `/ping` to configured staff and require every command to declare its permissions
 - [ ] Let staff inspect their own permissions
 - [ ] Set up the first management role
 - [ ] Manage roles, permissions and server settings from Discord
