@@ -14,7 +14,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isCommand(value: unknown): value is Command {
   return (
     isObject(value) &&
-    (value.permission === null || isPermission(value.permission)) &&
+    (value.permission === "public" ||
+      value.permission === "staff" ||
+      isPermission(value.permission)) &&
     isObject(value.data) &&
     typeof value.data.name === "string" &&
     value.data.name.length > 0 &&

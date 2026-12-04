@@ -10,6 +10,7 @@ import { setPermissionOverride, setStaffRole } from "../src/database/repositorie
 import { handleCommand } from "../src/handlers/command-handler.ts";
 import { getInteractionStaffRoles } from "../src/permissions/interaction.ts";
 import { logger } from "../src/utils/logger.ts";
+import ping from "../src/commands/general/ping.ts";
 
 function createDatabase(t) {
   const database = new DatabaseSync(":memory:");
@@ -49,7 +50,7 @@ async function runCommand(permission, getRoles = () => []) {
 }
 
 test("Public commands don't need to look up staff roles", async () => {
-  const { executions, replies } = await runCommand(null, () => {
+  const { executions, replies } = await runCommand("public", () => {
     throw new Error("Public commands should skip the lookup");
   });
 
@@ -164,4 +165,27 @@ test("Missing member details don't grant staff access", async (t) => {
 
   assert.equal(result.executions, 0);
   assert.equal(result.replies[0].flags, MessageFlags.Ephemeral);
+});
+
+test("Ordinary members can't use /ping", async () => {
+  const { executions, replies } = await runCommand(ping.permission);
+
+  assert.equal(executions, 0);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+});
+
+test("Any configured staff role can use /ping", async () => {
+  const { executions, replies } = await runCommand(ping.permission, () => [
+    {
+      preset: "moderator",
+      overrides: {
+        "rules.send": false,
+        "moderation.log": false,
+      },
+    },
+  ]);
+
+  assert.equal(executions, 1);
+  assert.equal(replies.length, 0);
 });

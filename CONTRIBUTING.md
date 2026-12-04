@@ -189,8 +189,18 @@ will change as we add things.
 You can stop Bouncer with `Ctrl+C`. This gives it a chance to disconnect
 from Discord and close the database connection.
 
-Head over to your test server and give `/ping` a go. Bouncer should
-respond with `Pong!`.
+Head over to your test server and give `/ping` a go.
+
+If you've got a staff role configured in Bouncer, it'll respond with
+`Pong!`. If you've just set everything up, it'll probably tell you that
+you don't have permission.
+
+Yes, even if you own the server. Congratulations, you've successfully
+been denied access to your own bot :D
+
+We're still working on configuring staff roles through Discord. In the
+meantime, this is expected behaviour and you can
+[test permissions locally](#testing-permissions).
 
 You'll need to manually restart Bouncer when you want to test your changes.
 
@@ -256,7 +266,7 @@ import type { Command } from "../../types/command.js";
 export default {
   data: new SlashCommandBuilder().setName("hello").setDescription("Say hello to Bouncer.").toJSON(),
 
-  permission: null,
+  permission: "staff",
 
   async execute(interaction) {
     await interaction.reply("Hello :D");
@@ -282,20 +292,27 @@ name, even if they're in different folders.
 
 ### Command permissions
 
-Every command needs a `permission`. If you're happy for everyone to use it,
-put `permission: null` like we did with `/hello`. If you're adding a command
-to send rule reminders, for example, you'd put `permission: "rules.send"`
-in its place.
+Every command needs to tell Bouncer who's allowed to use it.
 
-| Permission        | What it's for               |
-| ----------------- | --------------------------- |
-| `null`            | Commands anyone can use     |
-| `rules.send`      | Sending rule reminders      |
-| `moderation.log`  | Logging moderation actions  |
-| `moderation.ban`  | Banning members             |
-| `settings.manage` | Managing Bouncer's settings |
+If you're adding something that any member of staff should be able to
+use, put `permission: "staff"` like we did with `/hello` and `/ping`.
 
-If you leave it out or misspell a permission, the command loader will
+If you're adding something a little more consequential, such as the
+ability to remove someone from the server, please be a bit more specific.
+
+| Permission        | What it's for                            |
+| ----------------- | ---------------------------------------- |
+| `public`          | Anyone Discord allows to use the command |
+| `staff`           | Anyone with a configured staff role      |
+| `rules.send`      | Sending rule reminders                   |
+| `moderation.log`  | Logging moderation actions               |
+| `moderation.ban`  | Banning members                          |
+| `settings.manage` | Managing Bouncer's settings              |
+
+We don't currently have any public commands. We might give the community
+some toys to play with eventually, hence the option being there.
+
+If you leave the permission out or misspell it, the command loader will
 complain. I'd rather find out that way than discover I've made `/ban`
 available to everyone.
 
@@ -343,13 +360,52 @@ Bouncer ignores `@everyone`. Having Administrator in Discord doesn't
 automatically give you a Bouncer preset either.
 
 We read the configuration from SQLite each time someone uses a restricted
-command, so changing an override takes effect on the next one. Public
-commands like `/ping` skip the lookup altogether.
+command, so changing an override takes effect on the next one.
+
+Commands using `staff` only need you to have a configured staff role.
+This is handy for things like `/ping`, where there's absolutely no reason
+to check whether you're allowed to ban someone.
+
+Commands using `public` skip the staff role lookup altogether.
 
 If you're wondering why your shiny new moderation command won't let you
 use it on your own test server, a fresh database has no staff roles set up.
 We're still working on configuring them through Discord. In the meantime,
 you can [test permissions locally](#testing-permissions).
+
+### Hiding commands from ordinary members
+
+Discord has its own command permissions which determine who can see and
+use an application's slash commands.
+
+Ideally, someone looking for a music command shouldn't have to scroll past
+half a dozen ways of removing themselves from the server.
+
+To replicate our setup in your test server:
+
+1. Create some Discord roles to represent your staff.
+2. Go to **Server Settings > Integrations > Bouncer**.
+3. Under **Command Permissions**, disable access for `@everyone`.
+4. Add your staff roles and allow them to use Bouncer.
+5. Leave all channels enabled unless you're testing channel restrictions.
+6. Save your changes.
+
+The application-wide settings apply to commands unless you've configured
+an individual command differently.
+
+Server owners and administrators can still see and use slash commands
+regardless of these Discord restrictions. Bear this in mind if you're
+trying to work out why you can still see everything on your own server.
+
+Bouncer will still check your permissions before running a restricted
+command. Giving someone access through Discord doesn't automatically
+give them a staff role in Bouncer.
+
+Likewise, marking a command as `public` in the code won't make it appear
+for ordinary members if Discord is still hiding it.
+
+If you're adding a command intended for everyone, remember to account for
+both of these things.
 
 ### When do I need to deploy commands?
 
