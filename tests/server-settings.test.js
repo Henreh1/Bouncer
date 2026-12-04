@@ -17,15 +17,30 @@ function createDatabase(t) {
   return database;
 }
 
-test("A new server starts without a moderation forum", (t) => {
+test("A new server starts without a moderation forum and hasn't completed setup", (t) => {
   const database = createDatabase(t);
   const guildId = "123456789012345678";
 
   assert.equal(getServerSettings(database, guildId), undefined);
+
   assert.deepEqual(getOrCreateServerSettings(database, guildId), {
     guildId,
     moderationForumId: null,
+    setupComplete: false,
   });
+});
+
+test("Bouncer remembers when a server has completed setup", (t) => {
+  const database = createDatabase(t);
+  const guildId = "123456789012345678";
+
+  getOrCreateServerSettings(database, guildId);
+
+  database.prepare("UPDATE server_settings SET setup_complete = 1 WHERE guild_id = ?").run(guildId);
+
+  const settings = getServerSettings(database, guildId);
+
+  assert.equal(settings.setupComplete, true);
 });
 
 test("Loading settings again keeps the selected moderation forum", (t) => {

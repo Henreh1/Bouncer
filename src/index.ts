@@ -39,11 +39,21 @@ client.on(Events.InteractionCreate, (interaction) => {
   // We'll deal with buttons, modals and the rest of it later.
   if (!interaction.isChatInputCommand()) return;
 
-  handleCommand(interaction, commands, () => getInteractionStaffRoles(database, interaction)).catch(
-    (error: unknown) => {
-      logger.error(`Couldn't handle /${interaction.commandName}.`, error);
+  handleCommand(interaction, commands, {
+    getDatabase() {
+      if (!database?.isOpen) {
+        throw new Error("The database isn't open.");
+      }
+
+      return database;
     },
-  );
+
+    getStaffRoles() {
+      return getInteractionStaffRoles(database, interaction);
+    },
+  }).catch((error: unknown) => {
+    logger.error(`Couldn't handle /${interaction.commandName}.`, error);
+  });
 });
 
 client.on(Events.Warn, (message) => {

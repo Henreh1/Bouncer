@@ -154,3 +154,61 @@ test("Removing a staff role only clears overrides for that role in that server",
     ],
   );
 });
+
+test("New servers haven't completed setup by default", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  runMigrations(database, migrations);
+
+  database.exec(`
+    INSERT INTO server_settings (guild_id)
+    VALUES ('server-a');
+  `);
+
+  const settings = database
+    .prepare("SELECT setup_complete FROM server_settings WHERE guild_id = ?")
+    .get("server-a");
+
+  assert.equal(settings.setup_complete, 0);
+});
+
+test("Upgrading Bouncer only marks servers with existing staff roles as set up", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  // Pretend we've been running Bouncer since before /setup existed.
+  runMigrations(database, migrations.slice(0, 2));
+
+  database.exec(`
+    INSERT INTO server_settings (guild_id)
+    VALUES ('server-a'), ('server-b');
+
+    INSERT INTO staff_roles (guild_id, role_id, preset)
+    VALUES ('server-a', 'role-a', 'community_manager');
+  `);
+
+  runMigrations(database, migrations);
+
+  const getSettings = database.prepare(
+    "SELECT setup_complete FROM server_settings WHERE guild_id = ?",
+  );
+
+  assert.equal(getSettings.get("server-a").setup_complete, 1);
+  assert.equal(getSettings.get("server-b").setup_complete, 0);
+});
+
+test("A server can't be slightly set up", (t) => {
+  const database = new DatabaseSync(":memory:");
+  t.after(() => database.close());
+
+  runMigrations(database, migrations);
+
+  const insert = database.prepare(
+    "INSERT INTO server_settings (guild_id, setup_complete) VALUES (?, ?)",
+  );
+
+  assert.throws(() => insert.run("server-a", 2), /CHECK constraint failed/);
+  assert.throws(() => insert.run("server-a", -1), /CHECK constraint failed/);
+  assert.throws(() => insert.run("server-a", null), /NOT NULL constraint failed/);
+});
