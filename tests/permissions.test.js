@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hasPermission } from "../src/permissions/access.ts";
+import { hasPermission, resolveStaffRoles } from "../src/permissions/access.ts";
 
 const moderator = { preset: "moderator" };
 const senior = { preset: "senior_moderator" };
@@ -55,4 +55,41 @@ test("An explicit denial wins between roles at the same level", () => {
 
   assert.equal(hasPermission([allowed, denied], "moderation.ban"), false);
   assert.equal(hasPermission([denied, allowed], "moderation.ban"), false);
+});
+
+test("Members only get staff roles they actually hold", () => {
+  const configured = new Map([
+    ["role-a", moderator],
+    ["role-b", manager],
+  ]);
+
+  const roles = resolveStaffRoles("server-a", ["role-a", "unrelated"], configured);
+
+  assert.deepEqual(roles, [moderator]);
+  assert.equal(hasPermission(roles, "settings.manage"), false);
+});
+
+test("The everyone role never grants staff permissions", () => {
+  const configured = new Map([["server-a", manager]]);
+
+  const roles = resolveStaffRoles("server-a", ["server-a"], configured);
+
+  assert.deepEqual(roles, []);
+});
+
+test("Matching multiple roles keeps their overrides and respects the highest preset", () => {
+  const restrictedSenior = {
+    ...senior,
+    overrides: { "moderation.ban": false },
+  };
+
+  const configured = new Map([
+    ["role-a", { ...moderator, overrides: { "moderation.ban": true } }],
+    ["role-b", restrictedSenior],
+  ]);
+
+  const roles = resolveStaffRoles("server-a", ["role-a", "role-b"], configured);
+
+  assert.equal(roles.length, 2);
+  assert.equal(hasPermission(roles, "moderation.ban"), false);
 });

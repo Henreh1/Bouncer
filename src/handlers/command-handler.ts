@@ -6,7 +6,7 @@ import { hasPermission, type StaffRole } from "../permissions/access.js";
 export async function handleCommand(
   interaction: ChatInputCommandInteraction,
   commands: ReadonlyMap<string, Command>,
-  roles: readonly StaffRole[] = [],
+  getRoles: () => readonly StaffRole[],
 ): Promise<void> {
   const name = interaction.commandName;
   const command = commands.get(name);
@@ -23,17 +23,17 @@ export async function handleCommand(
     return;
   }
 
-  // Saves us having to remember to check permissions in every command.
-  if (command.permission !== null && !hasPermission(roles, command.permission)) {
-    await interaction.reply({
-      content: "You don't have permission to use this command.",
-      flags: MessageFlags.Ephemeral,
-    });
-
-    return;
-  }
-
   try {
+    // No point asking SQLite if someone's allowed to use /ping.
+    if (command.permission !== null && !hasPermission(getRoles(), command.permission)) {
+      await interaction.reply({
+        content: "You don't have permission to use this command.",
+        flags: MessageFlags.Ephemeral,
+      });
+
+      return;
+    }
+
     logger.debug(`Executing /${name}`);
 
     await command.execute(interaction);
