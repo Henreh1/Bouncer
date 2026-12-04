@@ -34,6 +34,24 @@ const PRESET_RANK: Record<StaffPreset, number> = {
   community_manager: 3,
 };
 
+export function resolveStaffRoles(
+  guildId: string,
+  memberRoleIds: Iterable<string>,
+  configuredRoles: ReadonlyMap<string, StaffRole>,
+): StaffRole[] {
+  const roles: StaffRole[] = [];
+
+  for (const roleId of memberRoleIds) {
+    // Let's avoid accidentally making the entire server moderators.
+    if (roleId === guildId) continue;
+
+    const role = configuredRoles.get(roleId);
+    if (role) roles.push(role);
+  }
+
+  return roles;
+}
+
 export function hasPermission(roles: readonly StaffRole[], permission: Permission): boolean {
   if (roles.length === 0) return false;
 

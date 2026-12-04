@@ -333,9 +333,23 @@ Moving the roles about in Discord won't change which preset wins.
 If someone has several roles tied for the highest preset, an explicit
 denial on any of those roles wins for that permission.
 
-We're still working on linking Discord roles to presets. For the time
-being, Bouncer treats everyone in Discord as having no staff roles.
-You can test both sides of a permission check [locally](#testing-permissions).
+When someone uses a restricted command, Bouncer checks their Discord role
+IDs against the [staff roles](src/database/repositories/staff-roles.ts)
+configured for that server. You can rename a role as often as you fancy.
+Just bear in mind that deleting it and making another one with the same
+name gives you a different ID.
+
+Bouncer ignores `@everyone`. Having Administrator in Discord doesn't
+automatically give you a Bouncer preset either.
+
+We read the configuration from SQLite each time someone uses a restricted
+command, so changing an override takes effect on the next one. Public
+commands like `/ping` skip the lookup altogether.
+
+If you're wondering why your shiny new moderation command won't let you
+use it on your own test server, a fresh database has no staff roles set up.
+We're still working on configuring them through Discord. In the meantime,
+you can [test permissions locally](#testing-permissions).
 
 ### When do I need to deploy commands?
 
@@ -417,10 +431,14 @@ That way we'll know if someone manages to break it again.
 If you're adding or changing a permission, please test what happens
 when someone has it and when they don't.
 
-The [permission tests](tests/permissions.test.js) cover presets and
-overrides. The [command handler tests](tests/command-handler.test.js)
-use a pretend Discord interaction so you can check whether `execute`
-actually ran. You can run both with `npm test` without a bot token.
+The [permission tests](tests/permissions.test.js) cover matching roles,
+presets and overrides. The [command handler tests](tests/command-handler.test.js)
+use pretend Discord interactions and an in-memory database to check what
+actually runs. You can run the lot with `npm test` without a bot token.
+
+If you're changing [how we read a member's roles](src/permissions/interaction.ts),
+try both examples in the handler tests. Sometimes we get a list of role
+IDs directly and sometimes we get a member with a role cache.
 
 Please check the command didn't run when it shouldn't have. Getting a
 lovely message telling you that you can't ban someone is somewhat

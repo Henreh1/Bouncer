@@ -8,6 +8,7 @@ import { openDatabase } from "./database/connection.js";
 import { runMigrations } from "./database/migration.js";
 import { migrations } from "./database/migrations/index.js";
 import { getOrCreateServerSettings } from "./database/repositories/server-settings.js";
+import { getInteractionStaffRoles } from "./permissions/interaction.js";
 
 logger.info("Starting Bouncer...");
 
@@ -38,9 +39,11 @@ client.on(Events.InteractionCreate, (interaction) => {
   // We'll deal with buttons, modals and the rest of it later.
   if (!interaction.isChatInputCommand()) return;
 
-  handleCommand(interaction, commands).catch((error: unknown) => {
-    logger.error(`Couldn't handle /${interaction.commandName}.`, error);
-  });
+  handleCommand(interaction, commands, () => getInteractionStaffRoles(database, interaction)).catch(
+    (error: unknown) => {
+      logger.error(`Couldn't handle /${interaction.commandName}.`, error);
+    },
+  );
 });
 
 client.on(Events.Warn, (message) => {
