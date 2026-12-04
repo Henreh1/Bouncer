@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 export interface ServerSettings {
   guildId: string;
   moderationForumId: string | null;
+  setupComplete: boolean;
 }
 
 export function getServerSettings(
@@ -10,18 +11,33 @@ export function getServerSettings(
   guildId: string,
 ): ServerSettings | undefined {
   const row = database
-    .prepare("SELECT moderation_forum_id FROM server_settings WHERE guild_id = ?")
+    .prepare(
+      `
+      SELECT moderation_forum_id, setup_complete
+      FROM server_settings
+      WHERE guild_id = ?
+    `,
+    )
     .get(guildId);
 
   if (!row) return undefined;
 
   const forumId = row.moderation_forum_id;
+  const setupComplete = row.setup_complete;
 
   if (forumId !== null && typeof forumId !== "string") {
     throw new Error("Invalid moderation forum ID in the database.");
   }
 
-  return { guildId, moderationForumId: forumId };
+  if (setupComplete !== 0 && setupComplete !== 1) {
+    throw new Error("Invalid setup status in the database.");
+  }
+
+  return {
+    guildId,
+    moderationForumId: forumId,
+    setupComplete: setupComplete === 1,
+  };
 }
 
 export function getOrCreateServerSettings(database: DatabaseSync, guildId: string): ServerSettings {

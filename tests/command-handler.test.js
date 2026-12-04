@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { MessageFlags } from "discord.js";
+import { MessageFlags, PermissionFlagsBits, PermissionsBitField } from "discord.js";
 
 import { runMigrations } from "../src/database/migration.ts";
 import { migrations } from "../src/database/migrations/index.ts";
@@ -24,12 +24,18 @@ function createDatabase(t) {
 }
 
 // Would rather not have to ban someone every time we run the tests.
-async function runCommand(permission, getRoles = () => []) {
+async function runCommand(permission, getRoles = () => [], member = {}) {
   const replies = [];
   let executions = 0;
 
   const interaction = {
     commandName: "example",
+    guildId: "server-a",
+    guild: { ownerId: "owner" },
+    user: { id: "someone" },
+    memberPermissions: new PermissionsBitField(),
+    ...member,
+
     async reply(message) {
       replies.push(message);
     },
@@ -44,7 +50,13 @@ async function runCommand(permission, getRoles = () => []) {
 
   const commands = new Map([["example", command]]);
 
-  await handleCommand(interaction, commands, getRoles);
+  await handleCommand(interaction, commands, {
+    getDatabase() {
+      throw new Error("This test shouldn't need the database.");
+    },
+
+    getStaffRoles: getRoles,
+  });
 
   return { executions, replies };
 }
@@ -188,4 +200,87 @@ test("Any configured staff role can use /ping", async () => {
 
   assert.equal(executions, 1);
   assert.equal(replies.length, 0);
+});
+
+test("The server owner can run setup before any staff roles exist", async () => {
+  const { executions, replies } = await runCommand(
+    "setup",
+    () => {
+      throw new Error("Setup shouldn't need to look up staff roles");
+    },
+    { user: { id: "owner" } },
+  );
+
+  assert.equal(executions, 1);
+  assert.equal(replies.length, 0);
+});
+
+test("An administrator can run setup without a configured staff role", async () => {
+  const { executions } = await runCommand("setup", () => [], {
+    memberPermissions: new PermissionsBitField([PermissionFlagsBits.Administrator]),
+  });
+
+  assert.equal(executions, 1);
+});
+
+test("Ordinary members can't run setup", async () => {
+  const { executions, replies } = await runCommand("setup");
+
+  assert.equal(executions, 0);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+});
+
+test("A Bouncer management preset doesn't grant initial setup access", async () => {
+  const { executions } = await runCommand("setup", () => [{ preset: "community_manager" }]);
+
+  assert.equal(executions, 0);
+});
+
+test("Discord administrators don't automatically get access to staff commands", async () => {
+  const { executions } = await runCommand("staff", () => [], {
+    memberPermissions: new PermissionsBitField([PermissionFlagsBits.Administrator]),
+  });
+
+  assert.equal(executions, 0);
+});
+
+test("Owning the server doesn't automatically give you permission to ban through Bouncer", async () => {
+  const { executions } = await runCommand("moderation.ban", () => [], {
+    user: { id: "owner" },
+  });
+
+  assert.equal(executions, 0);
+});
+
+test("Commands can access the database and the member's staff roles", async (t) => {
+  const database = createDatabase(t);
+  const roles = [{ preset: "moderator" }];
+
+  let receivedDatabase;
+  let receivedRoles;
+
+  const interaction = {
+    commandName: "example",
+    async reply() {},
+  };
+
+  const command = {
+    permission: "staff",
+
+    async execute(interaction, context) {
+      receivedDatabase = context.getDatabase();
+      receivedRoles = context.getStaffRoles();
+    },
+  };
+
+  const commands = new Map([["example", command]]);
+
+  await handleCommand(interaction, commands, {
+    getDatabase: () => database,
+    getStaffRoles: () => roles,
+  });
+
+  assert.equal(receivedDatabase, database);
+  assert.deepEqual(receivedRoles, roles);
 });

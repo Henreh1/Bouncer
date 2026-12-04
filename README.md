@@ -34,32 +34,54 @@ I'd quite like to be able to pick the message, tell Bouncer why I'm removing
 it and let it sort out the paperwork. That leaves us a bit more time to
 actually talk to people.
 
-We'd also like to be able to change the bot's settings from Discord.
+We can already pick our staff roles in Discord. We'd like to be able to
+change the rest of the bot's settings there too.
 If we move our logs to another channel, nobody should have to wait for
 whoever wrote that bit of the bot to wake up.
 
 ## What works at the moment?
 
-If you've got a configured staff role, you can run
-[`/ping`](src/commands/general/ping.ts) and Bouncer will respond with `Pong!`.
+You can now set Bouncer up from within Discord!
 
-Groundbreaking stuff, I know.
+We've also got [`/ping`](src/commands/general/ping.ts), which still does
+an absolutely cracking job of responding with `Pong!`.
 
-If you've just set Bouncer up, it'll probably tell you that you don't have
-permission to use it. This is intentional. We've managed to make a moderation
-bot that currently won't let us use our own commands until we configure
-some staff roles.
+The moderation commands are still on the [roadmap](#roadmap). Most of
+the work so far has gone into making sure Bouncer knows who's allowed
+to do what and remembers how you've set it up.
 
-That's next on the list :D
+### Setting up Bouncer
 
-Most of the work so far has gone into loading commands, storing settings
-and working out who's allowed to do what. We can already test those bits
-together without connecting to Discord.
+Once Bouncer is running, the server owner or someone with Administrator
+permissions can run [`/setup`](src/commands/settings/setup.ts). Only the
+person who ran the command can see the menu.
+
+1. Pick the Discord role you'd like to use for **Community Manager**.
+   Anyone with this role will have access to all of Bouncer's permissions
+   by default.
+2. If you have **Senior Moderators** or **Moderators**, pick a different
+   role for each of those too. You can leave either of these blank.
+3. Double-check your choices and press **Save settings**.
+
+You can use the roles you've already got, whatever you've called them.
+Bouncer won't assign anyone a Discord role or change what that role can
+do in Discord. There's no copying IDs or fiddling about with config files.
+
+If you change your mind, press **Cancel**. The menu also closes after
+five minutes without saving anything.
+
+**You can only complete setup once per server.** If two of us open the
+menu, whoever saves first wins. We're still working on a settings menu
+for changing those choices afterwards, so do check them before saving.
+
+To give it a go, make sure you've got one of the roles you picked and
+run `/ping`. You don't need to restart Bouncer.
 
 ### How staff permissions work
 
-Bouncer matches Discord role IDs to presets stored for that server. You
-can rename a Discord role without having to set it up again.
+Each role you select gets a preset. These are the
+[default permissions](src/permissions/access.ts) we've put together for
+the moderation tools we're building.
 
 | Preset            | Default permissions                                |
 | ----------------- | -------------------------------------------------- |
@@ -67,24 +89,43 @@ can rename a Discord role without having to set it up again.
 | Senior Moderator  | Everything above, plus bans                        |
 | Community Manager | Everything above, plus managing Bouncer's settings |
 
-These are the current defaults in the [permissions code](src/permissions/access.ts).
-The commands that use them are still on the [roadmap](#roadmap).
-
-You can override individual permissions for a role. Clearing an override
-puts that permission back to its usual default.
+Bouncer already supports switching individual permissions on or off
+for a role. Clearing an override puts that permission back to its usual
+default. Changing these through Discord is still on the to-do list.
 
 For example, a Senior Bouncer might still have their regular Bouncer role.
-In that case, only the senior preset and its overrides count. If several
-roles share the highest preset and one explicitly denies a permission,
-that denial wins.
+There's no need to remove it. Bouncer uses their highest configured preset,
+including any overrides for that role. Moving roles up and down in Discord
+won't change which preset wins.
 
-When someone uses a restricted command, Bouncer reads the latest settings
-from SQLite. If we change an override, it takes effect on the next command.
-If Bouncer can't check someone's access, the command won't run.
+If several roles share the highest preset and one explicitly denies a
+permission, that denial wins.
 
-A fresh installation has no staff roles configured. We've got the
-[database functions](src/database/repositories/staff-roles.ts) for setting
-them up, but we're still working on doing that from Discord.
+Bouncer remembers roles by their Discord ID. You can rename a role as
+often as you fancy. Deleting it and creating another one with the same
+name gives it a different ID.
+
+### What happens when someone joins or leaves the team?
+
+Give them the appropriate Discord role and Bouncer will recognise them
+the next time they use a staff command.
+
+If you take that role away, Bouncer checks what they've got left. Remove
+all their configured staff roles and they'll lose access to staff commands.
+There's no separate list of moderators to maintain and no need to restart
+the bot.
+
+I've tested this by repeatedly demoting and reinstating myself in our
+test server. Very productive evening.
+
+### What about server administrators?
+
+Being the server owner or an administrator lets you do the initial setup.
+You'll still need a configured staff role to use staff commands afterwards.
+
+Discord has its own settings for which commands people can see. We've
+covered [hiding commands from ordinary members](CONTRIBUTING.md#hiding-commands-from-ordinary-members)
+in the contributing guide.
 
 ## What we're planning
 
@@ -95,10 +136,23 @@ Ordinary members should still see things like rule reminders in chat.
 We might give everyone some toys to play with further down the line.
 
 Each of us should be able to check our own access privately with
-`/permissions`. Those of us with access to the settings should be able to
-assign presets, change individual permissions and choose where logs go.
+`/permissions`. This should make it fairly easy to work out why Bouncer
+is refusing to let you do something.
+
+We're also planning a settings menu along similar lines to the initial
+setup menu. Here's what we'd like staff with the relevant permissions
+to be able to do.
+
+- Add, change and remove staff role assignments.
+- Change individual permissions for a role.
+- Choose where moderation logs go.
+- Configure the tags used in the moderation forum.
+- Manage server rules and standard replies.
 
 I'd quite like changing a channel to involve selecting a channel.
+
+We also need a sensible way for the server owner to recover access if
+someone accidentally deletes the role responsible for managing Bouncer.
 
 ### Rule reminders
 
@@ -163,9 +217,13 @@ Roughly where we're up to. The order will probably change as we go.
 - [x] Staff presets, role assignments and individual permission overrides
 - [x] Match Discord roles and check access before running restricted commands
 - [x] Restrict `/ping` to configured staff and require every command to declare its permissions
-- [ ] Let staff inspect their own permissions
-- [ ] Set up the first management role
-- [ ] Manage roles, permissions and server settings from Discord
+- [x] Interactive initial setup through `/setup`
+- [x] Save staff role assignments and recognise membership changes without restarting
+- [x] Prevent completed setups from being overwritten
+- [ ] Let staff inspect their own permissions with `/permissions`
+- [ ] Manage staff roles and individual permissions through Discord
+- [ ] Configure moderation channels and forum tags through Discord
+- [ ] Provide a way for the server owner to recover management access
 
 ### Moderation
 
@@ -191,6 +249,7 @@ built-in SQLite support. You don't need a separate database server.
 | [Entry point](src/index.ts)                   | Starting Bouncer, connecting to Discord and shutting down                         |
 | [Commands](src/commands)                      | Slash commands                                                                    |
 | [Handlers](src/handlers)                      | Loading commands, checking access and running them                                |
+| [User interfaces](src/ui)                     | Interactive menus, buttons, role selectors and shared panel styling               |
 | [Permissions](src/permissions)                | Matching roles, applying presets and resolving overrides                          |
 | [Database](src/database)                      | SQLite connection, migrations and functions for reading and writing settings      |
 | [Configuration](src/config)                   | Reading environment variables                                                     |

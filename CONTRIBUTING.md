@@ -9,6 +9,10 @@ tailor to our needs.
 Whether you're fixing a bug, adding a command or pointing out something
 incredibly stupid I've done, contributions are welcome.
 
+If you're here to get your bot running, start with [Getting set up](#getting-set-up).
+If you've already managed to lock yourself out of `/ping`, skip to
+[Setting up staff roles](#setting-up-staff-roles).
+
 ## Before you start
 
 If you're planning on adding a fairly substantial feature, please have a chat
@@ -43,7 +47,8 @@ through the [Discord Developer Portal](https://discord.com/developers/applicatio
 1. Create a new application and give it whatever name you fancy.
 2. Head over to the Bot tab and generate a token.
 3. Create a separate Discord server for testing.
-4. Invite your bot to your test server.
+4. Install the bot in your test server with the `bot` and `applications.commands`
+   scopes. The bot itself doesn't need Administrator for `/setup` or `/ping`.
 5. Copy `.env.example` to `.env` and fill in your own details.
 
 Please use your own bot token when working on Bouncer. This allows everyone
@@ -123,6 +128,11 @@ migrations in one transaction. If one fails, the whole batch rolls back
 and Bouncer stops before connecting to Discord. It'll also stop if your
 database is newer than the version of Bouncer you're running.
 
+[Migration 003](src/database/migrations/003-server-setup.ts) marks setup
+as complete for servers that already have staff roles in the database.
+If you've been helping since before we had `/setup`, that might explain
+why Bouncer reckons you've already done it.
+
 ### Database repositories
 
 Functions for reading and writing data live in `src/database/repositories`.
@@ -172,9 +182,9 @@ You should see something along these lines in the terminal.
 
 ```text
 [INFO] Starting Bouncer...
-[INFO] Loaded 1 command(s).
+[INFO] Loaded 2 command(s).
 [INFO] Database connection established.
-[INFO] Database ready (version 1).
+[INFO] Database ready (version 3).
 [INFO] Server settings loaded.
 [INFO] No moderation forum has been configured yet.
 [INFO] Logged in as Bouncer#1234
@@ -186,21 +196,73 @@ Don't worry if Bouncer tells you there's no moderation forum configured
 on your first run. That's expected. The database version and command count
 will change as we add things.
 
+### Setting up staff roles
+
+Leave Bouncer running and head over to your test server.
+
+1. Pick a Discord role you can give yourself. If your server consists
+   entirely of you and a bot, one ordinary role will do nicely.
+2. As the server owner or someone with Administrator, run
+   [`/setup`](src/commands/settings/setup.ts). Only you can see the menu.
+3. Select your **Community Manager** role. **Senior Moderator** and
+   **Moderator** are optional. Use a different role for each. Bouncer
+   won't accept `@everyone` or roles managed by Discord or an integration.
+4. Press **Save settings**. If you cancel or leave the menu open for five
+   minutes, nothing gets saved.
+5. Give yourself one of the roles you selected and run
+   [`/ping`](src/commands/general/ping.ts). You should get `Pong!`.
+
+Setup tells Bouncer which roles to recognise. You still assign those
+roles to people in Discord. Owning the server gets you through setup,
+but you can absolutely still be denied access to your own `/ping`
+command. I've tested this quite extensively :D
+
+If the command doesn't appear at all, check
+[Discord's command permissions](#hiding-commands-from-ordinary-members).
+If Bouncer replies saying you haven't got permission, check which role
+you've given yourself. Removing it and putting it back is a handy way
+to test access. Changes take effect on the next command.
+
+**Setup is a one-off for each server in that database.** The first person
+to save wins. We haven't got a menu for changing those assignments or
+recovering management access yet. Renaming a role is fine. Deleting it
+and making another one with the same name gives it a different ID.
+
+### Trying setup again
+
+If you're working on the menu, you'll get through quite a few first runs.
+Keep your usual database. Stop Bouncer with `Ctrl+C` and open a new
+terminal in the project folder. Check you're using your development
+bot and test server as usual.
+
+If you're using Command Prompt in VS Code, pick PowerShell from the
+terminal dropdown for this bit. Give this run its own data folder.
+
+```powershell
+$env:BOUNCER_DATA_DIR = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+npm run dev
+```
+
+In Bash or zsh you can do the same for a single run.
+
+```sh
+test_dir=$(mktemp -d) && BOUNCER_DATA_DIR="$test_dir" npm run dev
+```
+
+The terminal setting takes precedence over the value in `.env`. Bouncer
+creates a fresh database in that folder when it starts. Run `/setup`.
+Your Discord roles and command visibility settings stay exactly as you
+left them. Only the database has changed.
+
+When you're done, stop Bouncer, close that terminal and run `npm run dev`
+in your original one. Your usual settings will be there. The test database
+stays in its temporary folder until it gets cleaned up. You can leave
+`.env` alone and carry on using the same registered commands.
+
+### Restarting Bouncer
+
 You can stop Bouncer with `Ctrl+C`. This gives it a chance to disconnect
 from Discord and close the database connection.
-
-Head over to your test server and give `/ping` a go.
-
-If you've got a staff role configured in Bouncer, it'll respond with
-`Pong!`. If you've just set everything up, it'll probably tell you that
-you don't have permission.
-
-Yes, even if you own the server. Congratulations, you've successfully
-been denied access to your own bot :D
-
-We're still working on configuring staff roles through Discord. In the
-meantime, this is expected behaviour and you can
-[test permissions locally](#testing-permissions).
 
 You'll need to manually restart Bouncer when you want to test your changes.
 
@@ -290,6 +352,41 @@ Please keep helpers outside that folder. The loader will try to load them
 as commands and complain. It'll also complain if two commands have the same
 name, even if they're in different folders.
 
+### Using the command context
+
+If all you need is the interaction, stick with the `/hello` example.
+For anything that needs server settings or staff roles, use
+`async execute(interaction, context)`.
+
+[The entry point](src/index.ts) supplies a [CommandContext](src/types/command.ts)
+for each command. Both functions do their work when you call them.
+
+- `context.getDatabase()` gives you Bouncer's open SQLite connection.
+  Pass it to the relevant repository function. Bouncer closes it on
+  shutdown, so please don't close it halfway through someone else's evening.
+- `context.getStaffRoles()` looks up the caller's configured staff roles
+  for this server. It can return several matches or none at all. Use
+  [`hasPermission()`](src/permissions/access.ts) if you need to check
+  a particular permission whilst the command is running.
+
+For example, a command next to `/ping` can import `getServerSettings`
+from `../../database/repositories/server-settings.js` and `MessageFlags`
+from `discord.js`. Inside `execute(interaction, context)` you could do this.
+
+```ts
+if (!interaction.guildId) return;
+
+const settings = getServerSettings(context.getDatabase(), interaction.guildId);
+
+await interaction.reply({
+  content: settings?.setupComplete ? "Setup complete." : "We still need to run /setup.",
+  flags: MessageFlags.Ephemeral,
+});
+```
+
+If you're writing a test, you can supply your own context with an in-memory
+database and whichever pretend staff roles you need.
+
 ### Command permissions
 
 Every command needs to tell Bouncer who's allowed to use it.
@@ -300,14 +397,20 @@ use, put `permission: "staff"` like we did with `/hello` and `/ping`.
 If you're adding something a little more consequential, such as the
 ability to remove someone from the server, please be a bit more specific.
 
-| Permission        | What it's for                            |
-| ----------------- | ---------------------------------------- |
-| `public`          | Anyone Discord allows to use the command |
-| `staff`           | Anyone with a configured staff role      |
-| `rules.send`      | Sending rule reminders                   |
-| `moderation.log`  | Logging moderation actions               |
-| `moderation.ban`  | Banning members                          |
-| `settings.manage` | Managing Bouncer's settings              |
+| Permission        | What it's for                                      |
+| ----------------- | -------------------------------------------------- |
+| `public`          | Anyone Discord allows to use the command           |
+| `staff`           | Anyone with a configured staff role                |
+| `setup`           | Server owner or Administrator during initial setup |
+| `rules.send`      | Sending rule reminders                             |
+| `moderation.log`  | Logging moderation actions                         |
+| `moderation.ban`  | Banning members                                    |
+| `settings.manage` | Managing Bouncer's settings                        |
+
+Keep `setup` for initial configuration. The handler checks the caller's
+Discord permissions because there may be no staff roles yet. The command
+checks whether setup is complete and the database checks again on save.
+Use `settings.manage` for changes to an already configured server.
 
 We don't currently have any public commands. We might give the community
 some toys to play with eventually, hence the option being there.
@@ -350,8 +453,8 @@ Moving the roles about in Discord won't change which preset wins.
 If someone has several roles tied for the highest preset, an explicit
 denial on any of those roles wins for that permission.
 
-When someone uses a restricted command, Bouncer checks their Discord role
-IDs against the [staff roles](src/database/repositories/staff-roles.ts)
+For staff commands, Bouncer checks the caller's Discord role IDs
+against the [staff roles](src/database/repositories/staff-roles.ts)
 configured for that server. You can rename a role as often as you fancy.
 Just bear in mind that deleting it and making another one with the same
 name gives you a different ID.
@@ -359,8 +462,8 @@ name gives you a different ID.
 Bouncer ignores `@everyone`. Having Administrator in Discord doesn't
 automatically give you a Bouncer preset either.
 
-We read the configuration from SQLite each time someone uses a restricted
-command, so changing an override takes effect on the next one.
+Bouncer reads staff permissions from SQLite when it needs them. Changing
+an override takes effect on the next command.
 
 Commands using `staff` only need you to have a configured staff role.
 This is handy for things like `/ping`, where there's absolutely no reason
@@ -368,10 +471,9 @@ to check whether you're allowed to ban someone.
 
 Commands using `public` skip the staff role lookup altogether.
 
-If you're wondering why your shiny new moderation command won't let you
-use it on your own test server, a fresh database has no staff roles set up.
-We're still working on configuring them through Discord. In the meantime,
-you can [test permissions locally](#testing-permissions).
+You can [set up staff roles](#setting-up-staff-roles) in your test server
+or [test permissions locally](#testing-permissions). We can store individual
+overrides already. The Discord menu for editing them is still on the to-do list.
 
 ### Hiding commands from ordinary members
 
@@ -383,15 +485,17 @@ half a dozen ways of removing themselves from the server.
 
 To replicate our setup in your test server:
 
-1. Create some Discord roles to represent your staff.
-2. Go to **Server Settings > Integrations > Bouncer**.
+1. Use the same Discord roles you picked in `/setup`.
+2. Go to **Server Settings > Integrations** and select your development bot.
 3. Under **Command Permissions**, disable access for `@everyone`.
 4. Add your staff roles and allow them to use Bouncer.
 5. Leave all channels enabled unless you're testing channel restrictions.
 6. Save your changes.
 
-The application-wide settings apply to commands unless you've configured
-an individual command differently.
+These settings apply to the app as a whole. Check any individual command
+overrides too. We register `/setup` with Administrator as its default.
+If you want to check what an ordinary member actually sees, try it with
+a non-admin test member.
 
 Server owners and administrators can still see and use slash commands
 regardless of these Discord restrictions. Bear this in mind if you're
@@ -458,6 +562,61 @@ There's no need to copy the same `try/catch` into every command.
 Please give the command a go in your test server before opening a PR.
 Let us know what you tried and anything you couldn't test in Discord.
 
+### Panels and interactive menus
+
+A plain reply is fine for `/ping`. For menus and confirmations, we've got
+[shared panel helpers](src/ui/panels.ts). `panel()` gives you a container
+with an accent colour and some text. You can add more text with `text()`,
+along with buttons and dropdowns like the ones in the
+[setup menu](src/ui/setup-menu.ts).
+
+| Kind      | Colour | When to use it                          |
+| --------- | ------ | --------------------------------------- |
+| `menu`    | Purple | Someone's choosing what to do           |
+| `success` | Green  | We've done what they asked              |
+| `warning` | Amber  | Something needs their attention         |
+| `error`   | Red    | We couldn't carry out the action        |
+| `neutral` | Grey   | They've cancelled or the menu timed out |
+
+For a command in `src/commands/general`, import `panel` from
+`../../ui/panels.js` and `MessageFlags` from `discord.js`. Here's a private
+reply you can use inside `execute`.
+
+```ts
+await interaction.reply({
+  flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
+  components: [panel("neutral", "Cancelled. Nothing was saved.")],
+  allowedMentions: { parse: [] },
+});
+```
+
+With [Components V2](https://docs.discord.com/developers/components/overview),
+put the message text in the components. Leave the usual top-level
+`content` and `embeds` out. Keep mentions switched off when you're
+displaying roles or quoting something someone else wrote. Remember
+to set `allowedMentions` on edits that include mentions too.
+
+If you're adding something interactive, have a look at `showSetupMenu()`.
+There are a few things worth nicking from it.
+
+- Keep selections local to each open menu. Listen on that message and
+  check who's pressing the buttons.
+- Explain why a button is disabled. Let people change their mind or
+  cancel without saving anything.
+- Acknowledge the click with `deferUpdate()` if you've got work to do
+  before editing the message.
+- Check permissions again when they press Save. Someone can lose a role
+  whilst the menu is open. Fetch the current roles before saving assignments.
+- Give the menu an expiry time, remove the controls when you're done and
+  stop the collector. If you restart Bouncer, open a fresh menu.
+
+The [setup command](src/commands/settings/setup.ts) checks whether setup
+is complete before opening the menu. The [setup repository](src/database/repositories/server-setup.ts)
+checks again inside the transaction that saves the roles. Please keep
+both checks. Two people can open the menu whilst setup is still available
+and we'd quite like the first person's choices to survive the second
+person pressing Save.
+
 ## Writing tests
 
 We use Node's built-in test runner. You can run the tests without starting
@@ -499,6 +658,45 @@ IDs directly and sometimes we get a member with a role cache.
 Please check the command didn't run when it shouldn't have. Getting a
 lovely message telling you that you can't ban someone is somewhat
 redundant if we've gone ahead and banned them anyway.
+
+### Testing interactive commands
+
+The [setup menu tests](tests/setup-menu.test.js) run the actual command
+with pretend Discord interactions and an in-memory database. You can run
+just those tests from the project root.
+
+```sh
+node --import tsx --test tests/setup-menu.test.js
+```
+
+In that file, `runMenu(t, [["manager", manager], ["mod", mod], ["save"]])`
+picks two roles and presses Save. You get the replies and the database
+back so you can check both. Running out of clicks simulates the timeout.
+Thankfully we don't have to sit there for five minutes every time.
+
+For changes to setup, check what happens if a role disappears or the
+person loses Administrator before saving. The
+[interaction permission tests](tests/interaction-permissions.test.js)
+cover who can start setup and the
+[server setup tests](tests/server-setup.test.js) cover saving and rolling back.
+
+Give it a go in Discord too. Here's a handy check using a
+[fresh test database](#trying-setup-again).
+
+1. Open `/setup` twice. Pick different roles in the two menus.
+2. Save the first one, then try saving the second. The first choices
+   should stick and the second menu should tell you what's happened.
+3. Give yourself a role from the first menu and try `/ping`. Stop Bouncer
+   and start it again in the same terminal using the same data folder.
+   In PowerShell, just run `npm run dev`. In Bash or zsh, run
+   `BOUNCER_DATA_DIR="$test_dir" npm run dev`.
+4. Try `/ping` again. You should still get `Pong!`, and `/setup` should
+   tell you the server is already set up.
+5. Remove all your configured staff roles. Bouncer should deny `/ping`.
+   Give yourself one back and it should work straight away.
+
+If you're testing the layout, check the actual Discord message as well.
+The tests can't tell us if we've made something a pain to use on a phone.
 
 ### Testing database changes
 
@@ -617,7 +815,7 @@ There are four logging levels available.
 | `error` | Something has gone wrong                            |
 | `debug` | Extra information for figuring out why things broke |
 
-For example, from a file in `src`:
+Here are a few examples you can use in a file in `src`.
 
 ```ts
 import { logger } from "./utils/logger.js";
@@ -628,13 +826,18 @@ logger.debug("Loading commands...");
 ```
 
 If something optional fails, like posting a startup message to a log
-channel, you can pass the error to the logger and carry on.
+channel, you can pass the error to the logger and carry on. Keeping
+the logger import from above, that might look something like this.
 
 ```ts
-try {
-  await logChannel.send("Bouncer is online.");
-} catch (error) {
-  logger.error("Couldn't post the startup message.", error);
+import type { TextChannel } from "discord.js";
+
+export async function announceStartup(logChannel: TextChannel) {
+  try {
+    await logChannel.send("Bouncer is online.");
+  } catch (error) {
+    logger.error("Couldn't post the startup message.", error);
+  }
 }
 ```
 

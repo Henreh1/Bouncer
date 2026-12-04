@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { BaseInteraction } from "discord.js";
+import { PermissionFlagsBits, type BaseInteraction } from "discord.js";
 
 import { getStaffRoles } from "../database/repositories/staff-roles.js";
 import { resolveStaffRoles, type StaffRole } from "./access.js";
@@ -21,4 +21,13 @@ export function getInteractionStaffRoles(
   const configured = getStaffRoles(database, guildId);
 
   return resolveStaffRoles(guildId, roleIds, configured);
+}
+
+export function hasSetupPermission(interaction: BaseInteraction): boolean {
+  if (!interaction.guildId) return false;
+
+  // Someone needs to be able to give Bouncer its first management role.
+  if (interaction.guild?.ownerId === interaction.user.id) return true;
+
+  return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ?? false;
 }

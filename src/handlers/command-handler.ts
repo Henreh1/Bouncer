@@ -1,12 +1,30 @@
 import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
-import type { Command } from "../types/command.js";
+import type { Command, CommandContext } from "../types/command.js";
 import { logger } from "../utils/logger.js";
 import { hasPermission, type StaffRole } from "../permissions/access.js";
+import { hasSetupPermission } from "../permissions/interaction.js";
+
+function canRunCommand(
+  interaction: ChatInputCommandInteraction,
+  permission: Command["permission"],
+  getRoles: () => readonly StaffRole[],
+): boolean {
+  if (permission === "public") return true;
+
+  // We'd be here a while if you needed a staff role to set up the staff roles.
+  if (permission === "setup") return hasSetupPermission(interaction);
+
+  const roles = getRoles();
+
+  if (permission === "staff") return roles.length > 0;
+
+  return hasPermission(roles, permission);
+}
 
 export async function handleCommand(
   interaction: ChatInputCommandInteraction,
   commands: ReadonlyMap<string, Command>,
-  getRoles: () => readonly StaffRole[],
+  context: CommandContext,
 ): Promise<void> {
   const name = interaction.commandName;
   const command = commands.get(name);
@@ -25,27 +43,18 @@ export async function handleCommand(
 
   try {
     // Only bother looking up staff roles if the command actually needs them.
-    if (command.permission !== "public") {
-      const roles = getRoles();
+    if (!canRunCommand(interaction, command.permission, () => context.getStaffRoles())) {
+      await interaction.reply({
+        content: "You don't have permission to use this command.",
+        flags: MessageFlags.Ephemeral,
+      });
 
-      const allowed =
-        command.permission === "staff"
-          ? roles.length > 0
-          : hasPermission(roles, command.permission);
-
-      if (!allowed) {
-        await interaction.reply({
-          content: "You don't have permission to use this command.",
-          flags: MessageFlags.Ephemeral,
-        });
-
-        return;
-      }
+      return;
     }
 
     logger.debug(`Executing /${name}`);
 
-    await command.execute(interaction);
+    await command.execute(interaction, context);
   } catch (error) {
     logger.error(`Failed to execute /${name}.`, error);
 

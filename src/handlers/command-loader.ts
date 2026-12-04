@@ -16,6 +16,7 @@ function isCommand(value: unknown): value is Command {
     isObject(value) &&
     (value.permission === "public" ||
       value.permission === "staff" ||
+      value.permission === "setup" ||
       isPermission(value.permission)) &&
     isObject(value.data) &&
     typeof value.data.name === "string" &&
