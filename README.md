@@ -41,7 +41,9 @@ whoever wrote that bit of the bot to wake up.
 
 ## What works at the moment?
 
-You can now set Bouncer up from within Discord!
+You can set Bouncer up from within Discord and use
+[`/permissions`](src/commands/general/permissions.ts) to check what
+Bouncer will let you do. Only you can see the reply.
 
 We've also got [`/ping`](src/commands/general/ping.ts), which still does
 an absolutely cracking job of responding with `Pong!`.
@@ -74,8 +76,21 @@ five minutes without saving anything.
 menu, whoever saves first wins. We're still working on a settings menu
 for changing those choices afterwards, so do check them before saving.
 
-To give it a go, make sure you've got one of the roles you picked and
-run `/ping`. You don't need to restart Bouncer.
+Give yourself one of the roles you picked and run `/permissions`.
+You don't need to restart Bouncer.
+
+### Checking your own permissions
+
+Say you've just been made a Senior Bouncer and you've still got your
+regular Bouncer role. Run `/permissions` and you should see
+**Senior Moderator** at the top. Under **Your permissions come from** you'll see
+the Senior Bouncers role. Your regular role gets a mention further down.
+You're quite welcome to keep both.
+
+The ticks and crosses take any changes to your role's usual permissions
+into account. They only apply to Bouncer. A tick next to **Ban members**
+won't change what Discord lets you do, nor will it magically finish
+writing the ban command for me.
 
 ### How staff permissions work
 
@@ -93,12 +108,11 @@ Bouncer already supports switching individual permissions on or off
 for a role. Clearing an override puts that permission back to its usual
 default. Changing these through Discord is still on the to-do list.
 
-For example, a Senior Bouncer might still have their regular Bouncer role.
-There's no need to remove it. Bouncer uses their highest configured preset,
-including any overrides for that role. Moving roles up and down in Discord
-won't change which preset wins.
+Bouncer uses your highest configured preset. Moving roles up and down
+in Discord won't change which preset wins.
 
-If several roles share the highest preset and one explicitly denies a
+If several roles share that preset, you'll see all of them under
+**Your permissions come from**. If any of them explicitly denies a
 permission, that denial wins.
 
 Bouncer remembers roles by their Discord ID. You can rename a role as
@@ -135,11 +149,7 @@ The plan is to keep Bouncer's commands staff-only for the time being.
 Ordinary members should still see things like rule reminders in chat.
 We might give everyone some toys to play with further down the line.
 
-Each of us should be able to check our own access privately with
-`/permissions`. This should make it fairly easy to work out why Bouncer
-is refusing to let you do something.
-
-We're also planning a settings menu along similar lines to the initial
+We're planning a settings menu along similar lines to the initial
 setup menu. Here's what we'd like staff with the relevant permissions
 to be able to do.
 
@@ -220,7 +230,7 @@ Roughly where we're up to. The order will probably change as we go.
 - [x] Interactive initial setup through `/setup`
 - [x] Save staff role assignments and recognise membership changes without restarting
 - [x] Prevent completed setups from being overwritten
-- [ ] Let staff inspect their own permissions with `/permissions`
+- [x] Let staff inspect their own permissions with `/permissions`
 - [ ] Manage staff roles and individual permissions through Discord
 - [ ] Configure moderation channels and forum tags through Discord
 - [ ] Provide a way for the server owner to recover management access

@@ -2,12 +2,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { PermissionFlagsBits, type BaseInteraction } from "discord.js";
 
 import { getStaffRoles } from "../database/repositories/staff-roles.js";
-import { resolveStaffRoles, type StaffRole } from "./access.js";
+import { resolveStaffRoles, type MatchedStaffRole } from "./access.js";
 
 export function getInteractionStaffRoles(
   database: DatabaseSync | undefined,
   interaction: BaseInteraction,
-): StaffRole[] {
+): MatchedStaffRole[] {
   const { guildId, member } = interaction;
 
   if (!guildId || !member) return [];
