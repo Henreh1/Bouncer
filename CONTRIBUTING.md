@@ -171,7 +171,8 @@ npm run deploy:commands
 ```
 
 This registers the commands in the test server you've specified in your
-`.env` file.
+`.env` file. If you've pulled a branch with a new command and you're
+wondering where it's got to, run this again.
 
 Once that's done, you can start Bouncer.
 
@@ -183,7 +184,7 @@ You should see something along these lines in the terminal.
 
 ```text
 [INFO] Starting Bouncer...
-[INFO] Loaded 3 command(s).
+[INFO] Loaded 4 command(s).
 [INFO] Database connection established.
 [INFO] Database ready (version 3).
 [INFO] Server settings loaded.
@@ -213,7 +214,11 @@ Leave Bouncer running and head over to your test server.
 5. Give yourself one of the roles you selected and run
    [`/permissions`](src/commands/general/permissions.ts). Only you should
    see the reply. Check the role under **Your permissions come from**.
-6. Try [`/ping`](src/commands/general/ping.ts) too. You should get `Pong!`.
+6. Give yourself the **Community Manager** role you picked and run
+   [`/settings`](src/commands/settings/settings.ts). Press **Manage staff**
+   and pick a role. You can have a nose through its permissions here.
+   Editing is still on the to-do list.
+7. Try [`/ping`](src/commands/general/ping.ts) too. You should get `Pong!`.
 
 Setup tells Bouncer which roles to recognise. You still assign those
 roles to people in Discord. Owning the server gets you through setup,
@@ -422,7 +427,8 @@ ability to remove someone from the server, please be a bit more specific.
 Keep `setup` for initial configuration. The handler checks the caller's
 Discord permissions because there may be no staff roles yet. The command
 checks whether setup is complete and the database checks again on save.
-Use `settings.manage` for changes to an already configured server.
+We use `settings.manage` to open `/settings` and check it again as you
+move around the menu. Keep that check on anything that saves changes too.
 
 We don't currently have any public commands. We might give the community
 some toys to play with eventually, hence the option being there.
@@ -624,6 +630,17 @@ There are a few things worth nicking from it.
 - Give the menu an expiry time, remove the controls when you're done and
   stop the collector. If you restart Bouncer, open a fresh menu.
 
+If you're adding a page to `/settings`, the [menu](src/ui/settings/menu.ts)
+handles the clicks. The [home page](src/ui/settings/home.ts),
+[staff list](src/ui/settings/staff.ts) and [role details](src/ui/settings/role.ts)
+build what you see in Discord.
+
+Try pressing **Manage staff** and then **Close** whilst Bouncer is still
+fetching the roles. Discord wants an answer to both clicks. That's why
+we acknowledge each one in the collector filter and edit the message
+in order. If you're adding a button that opens a modal, leave that click
+out of `deferUpdate()` so you can answer it with `showModal()`.
+
 The [setup command](src/commands/settings/setup.ts) checks whether setup
 is complete before opening the menu. The [setup repository](src/database/repositories/server-setup.ts)
 checks again inside the transaction that saves the roles. Please keep
@@ -735,6 +752,29 @@ Give it a go in Discord too. Here's a handy check using a
 
 If you're testing the layout, check the actual Discord message as well.
 The tests can't tell us if we've made something a pain to use on a phone.
+
+### Testing the settings menu
+
+The [menu tests](tests/settings-menu.test.js) click through `/settings`.
+The [page tests](tests/settings-pages.test.js) cover things like missing
+roles, manual permissions and what happens if you've somehow ended up
+with 26 staff roles.
+
+```sh
+node --import tsx --test tests/settings-menu.test.js tests/settings-pages.test.js
+```
+
+In your test server, give yourself just the Community Manager staff role.
+
+1. Open `/settings` twice. Pick a role in one menu, go **Back** and press
+   **Close**. The other menu should still work.
+2. Take the role off yourself and press **Manage staff** in the other
+   menu. Bouncer should tell you you've lost access and remove the buttons.
+3. Give yourself the role again and open a fresh menu. Leave it alone for
+   five minutes. You should get the timeout message and no buttons.
+
+Take the role off your account for that second bit. Please don't delete
+the role from your server or you'll have a much more interesting afternoon.
 
 ### Testing database changes
 
