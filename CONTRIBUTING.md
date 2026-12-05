@@ -972,6 +972,10 @@ Please keep it that way :D
 - Keep private moderation logs, reports and member information out of
   public issues and pull requests.
 
+GitHub checks pushes for some types of credentials. It can miss things,
+so please still check what you're committing. If you find a leak or
+another security issue, [let us know privately](SECURITY.md).
+
 ## Commit messages
 
 Try to make your commit messages descriptive enough that we can tell what
@@ -1047,18 +1051,41 @@ if you're messing with permissions or moderation functionality.
 
 ### Automated checks
 
-Whenever you open a pull request or push changes to an existing one,
-GitHub will automatically check the following:
+Run `npm run check` before pushing. You can leave your test bot switched
+off for this bit.
 
-- Formatting
-- ESLint
-- TypeScript
-- Automated tests
-- Whether the project actually builds
+When you open or update a pull request against `main`, have a look at
+the **Checks** tab.
 
-You can run these checks yourself with `npm run check`.
+- [Bouncer CI](.github/workflows/ci.yml) runs Prettier, ESLint and the
+  TypeScript check on Linux. We run the tests and build Bouncer on both
+  Windows and Linux. The same workflow runs when we merge into `main`.
+- **Bouncer checks** tells you whether both jobs passed. If it's red,
+  open the Windows or Linux job that failed and expand the first failed
+  step. That's where the useful bit of the error usually lives.
+- [Review dependencies](.github/workflows/dependency-review.yml) checks
+  what your PR adds or updates. A newly introduced dependency with a
+  known high or critical vulnerability will fail this check. Have a look
+  at the summary for affected packages and any suggested versions.
+- GitHub runs CodeQL on our JavaScript, TypeScript and Actions workflows.
+  If it flags something, have a look at how the code is being used. If
+  you've found a security issue, please [report it privately](SECURITY.md).
 
-All checks must pass before anything can be merged into `main`.
+If you spot a typo about three seconds after pushing and push again,
+GitHub can cancel the earlier CI and dependency review runs. Check the
+results on your latest commit.
+
+### Dependency updates
+
+[Dependabot](.github/dependabot.yml) checks npm and our GitHub Actions
+on Monday mornings. We group minor and patch updates separately for
+the bot, the development tools and the workflows. Major updates get
+their own PRs. Security fixes can turn up during the week too.
+
+Give these the same once-over as any other PR. If we're updating
+discord.js, for example, check the release notes and give the affected
+commands a go in your test server. Dependabot has yet to volunteer to
+sit there clicking through `/settings`.
 
 ### Overriding reviews
 
@@ -1070,7 +1097,9 @@ The automated checks apply to everyone, myself included.
 
 ## Found a bug?
 
-Open an issue and include as much relevant information as you can.
+If it could let someone see or do something they shouldn't, please
+[report it privately](SECURITY.md). For ordinary bugs, open an issue
+and include as much relevant information as you can.
 
 - What happened?
 - What did you expect to happen?
