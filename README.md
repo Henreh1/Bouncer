@@ -43,7 +43,9 @@ whoever wrote that bit of the bot to wake up.
 
 You can set Bouncer up from within Discord and use
 [`/permissions`](src/commands/general/permissions.ts) to check what
-Bouncer will let you do. Only you can see the reply.
+Bouncer will let you do. If you manage Bouncer, you can also use
+[`/settings`](src/commands/settings/settings.ts) to look through the
+roles you've set up. Only you can see either reply.
 
 We've also got [`/ping`](src/commands/general/ping.ts), which still does
 an absolutely cracking job of responding with `Pong!`.
@@ -73,8 +75,8 @@ If you change your mind, press **Cancel**. The menu also closes after
 five minutes without saving anything.
 
 **You can only complete setup once per server.** If two of us open the
-menu, whoever saves first wins. We're still working on a settings menu
-for changing those choices afterwards, so do check them before saving.
+menu, whoever saves first wins. You can check your choices in `/settings`
+afterwards, but you can't change them there yet.
 
 Give yourself one of the roles you picked and run `/permissions`.
 You don't need to restart Bouncer.
@@ -91,6 +93,22 @@ The ticks and crosses take any changes to your role's usual permissions
 into account. They only apply to Bouncer. A tick next to **Ban members**
 won't change what Discord lets you do, nor will it magically finish
 writing the ban command for me.
+
+### Checking a staff role
+
+Say you want to check whether your regular moderators can ban people.
+You can now do this without repeatedly giving yourself different roles,
+which is a shame as I'd got quite good at that.
+
+Run `/settings`, press **Manage staff** and pick your moderator role.
+You'll see what that role can do in Bouncer. Anything someone's changed
+by hand will say **Manually allowed** or **Manually denied** next to it.
+If you've got several roles yourself, use `/permissions` to see what
+that works out to for you.
+
+You'll need **Manage Bouncer's settings** to open the menu. Community
+Managers have this by default. The menu closes after five minutes and
+the greyed-out bits are still on my to-do list.
 
 ### How staff permissions work
 
@@ -117,7 +135,8 @@ permission, that denial wins.
 
 Bouncer remembers roles by their Discord ID. You can rename a role as
 often as you fancy. Deleting it and creating another one with the same
-name gives it a different ID.
+name gives it a different ID. You'll still be able to see the old role's
+saved permissions in `/settings`, but the new role won't inherit them.
 
 ### What happens when someone joins or leaves the team?
 
@@ -128,9 +147,6 @@ If you take that role away, Bouncer checks what they've got left. Remove
 all their configured staff roles and they'll lose access to staff commands.
 There's no separate list of moderators to maintain and no need to restart
 the bot.
-
-I've tested this by repeatedly demoting and reinstating myself in our
-test server. Very productive evening.
 
 ### What about server administrators?
 
@@ -149,9 +165,8 @@ The plan is to keep Bouncer's commands staff-only for the time being.
 Ordinary members should still see things like rule reminders in chat.
 We might give everyone some toys to play with further down the line.
 
-We're planning a settings menu along similar lines to the initial
-setup menu. Here's what we'd like staff with the relevant permissions
-to be able to do.
+At the moment you can have a look around in `/settings`. We'd like to
+let you do the following from there too.
 
 - Add, change and remove staff role assignments.
 - Change individual permissions for a role.
@@ -231,7 +246,8 @@ Roughly where we're up to. The order will probably change as we go.
 - [x] Save staff role assignments and recognise membership changes without restarting
 - [x] Prevent completed setups from being overwritten
 - [x] Let staff inspect their own permissions with `/permissions`
-- [ ] Manage staff roles and individual permissions through Discord
+- [x] View configured staff roles and their permissions in `/settings`
+- [ ] Edit staff roles and individual permissions through Discord
 - [ ] Configure moderation channels and forum tags through Discord
 - [ ] Provide a way for the server owner to recover management access
 
