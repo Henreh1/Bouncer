@@ -298,12 +298,13 @@ Have a read through the [contributing guide](CONTRIBUTING.md) for instructions
 on setting up your own test bot, adding commands and submitting changes.
 
 Once you've installed the dependencies, `npm test` runs the tests without
-a Discord token. `npm run check` runs the same checks as
-[GitHub Actions](.github/workflows/ci.yml), including Prettier, ESLint,
-TypeScript, the tests and a build.
+a Discord token. Run `npm run check` before pushing. GitHub also tests
+and builds Bouncer on both Windows and Linux. The contributing guide
+covers [what runs on a pull request](CONTRIBUTING.md#automated-checks).
 
 If you've spotted a bug, have an idea or found a considerably less stupid
 way of doing something I've written, feel free to open an issue.
+If it's a security issue, please [report it privately](SECURITY.md).
 
 **Please remember this repository is public.** Use your own bot and a
 separate test server. Keep tokens, private staff discussions, internal
